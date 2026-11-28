@@ -1,0 +1,30 @@
+# Python virtual environments and bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Generated videos, previews, and speech cache
+Output/
+Testing/
+videos/
+Audio/TTS/
+*.mp4
+
+# Local credentials
+.env
+.env.*
+!.env.example
+
+# Local test artifacts and temporary probes
+test_en.mp3
+test_hi.mp3
+probe_brand.py
+tmp_debug.py
+tmp_inspect.py
+z_probe.py
+
+# Operating system files
+Thumbs.db
+Desktop.ini
+.DS_Store

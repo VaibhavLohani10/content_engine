@@ -40,6 +40,7 @@ The normal output format is 1080x1920 MP4 video using H.264/AAC when FFmpeg is a
 | [Scripts/Wrong_right_short_generator.py](/D:/english_shorts_python_starter/Scripts/Wrong_right_short_generator.py) | `wrong_sentence, correct_sentence, explanation, example` | `Output/WrongRight` | Wrong sentence, countdown, struck-through mistake, corrected sentence, why |
 | [Scripts/interview_short_generator.py](/D:/english_shorts_python_starter/Scripts/interview_short_generator.py) | Interview CSV / Google Sheet | `Output/Interview` | Interview question, weak and strong answers, and why the strong answer works |
 | [Scripts/paragraph_short_generator.py](/D:/english_shorts_python_starter/Scripts/paragraph_short_generator.py) | Paragraph CSV / Google Sheet | `Output/Paragraph` | Read-along paragraphs with karaoke-style word highlighting |
+| [Scripts/hired_short_generator.py](/D:/english_shorts_python_starter/Scripts/hired_short_generator.py) | Hired CSV / Google Sheet | `Output/Hired` | Compare two interview answers, reveal the stronger candidate, and explain why |
 | [Scripts/diwali/diwali_short_generator.py](/D:/english_shorts_python_starter/Scripts/diwali/diwali_short_generator.py) | Quiz-style CSV / sheet | `Output/Diwali` | Diwali-themed quiz with animated decorations and effects |
 | [Scripts/diwali/diwali_greeting_generator.py](/D:/english_shorts_python_starter/Scripts/diwali/diwali_greeting_generator.py) | Wrong/right-style data | `Output/Diwali` | Diwali-themed wrong-to-correct greeting format |
 
@@ -87,7 +88,7 @@ The sheet synchronization utility:
 
 - Converts normal Google Sheets edit URLs to CSV export URLs.
 - Replaces each configured local fallback CSV.
-- Supports `quiz`, `word`, `idiom`, `diwali`, `wrongright`, `interview`, `paragraph`, or `all`.
+- Supports `quiz`, `word`, `idiom`, `diwali`, `wrongright`, `interview`, `paragraph`, `hired`, or `all`.
 - Uses public/viewer-accessible sheet URLs; private sheets require sharing or a different authenticated implementation.
 
 ## Configuration Areas
@@ -107,7 +108,11 @@ The main `config.json` sections are:
 - `diwali`: theme colors, decor, fireworks, diyas, string lights, music/sound toggles
 - `wrongright`: sheet/fallback, labels, duration, colors, fixed voice files, and styles
 - `interview`: sheet/fallback, labels, durations, voice clips, images, and styles
-- `paragraph`: sheet/fallback, read-aloud timing, voice, images, and styles
+- `paragraph`: sheet/fallback, read-aloud timing, voice, images, and styles; supports `--tts`
+- `hired`: sheet/fallback, candidate comparison, voice clips, and styles; supports `--tts`
+
+Interview, Paragraph, and Hired generation support Edge TTS through `run_all.py --tts`; install it
+with `python -m pip install edge-tts` if it is not already available.
 
 Visual styles and themes may be overridden within a content-specific section, while the top-level style list is shared as a default.
 

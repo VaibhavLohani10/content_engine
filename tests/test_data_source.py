@@ -1,13 +1,17 @@
 import json
+import importlib.util
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "Scripts")))
 
 from english_short_generator import normalize_google_sheet_csv_url, resolve_branding_asset, load_visible_brand_frame, find_music_files
+import hired_short_generator
+import interview_short_generator
 from sync_google_sheets import sync_target
 
 
@@ -19,19 +23,62 @@ class DataSourceTests(unittest.TestCase):
             "https://docs.google.com/spreadsheets/d/abc123/export?format=csv&gid=0",
         )
 
-    def test_new_generator_sheet_urls_are_configured_for_the_correct_tabs(self):
+    def test_hired_sheet_url_is_configured_for_the_correct_tab(self):
         project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
         with open(os.path.join(project_root, "config.json"), encoding="utf-8") as handle:
             config = json.load(handle)
 
         self.assertEqual(
-            normalize_google_sheet_csv_url(config["paragraph"]["sheet_url"]),
-            "https://docs.google.com/spreadsheets/d/11NdbYyFY0GLyv3BpJdOZa0eZcp0cNu6JxtrcIdgI7-4/export?format=csv&gid=371315926",
+            normalize_google_sheet_csv_url(config["hired"]["sheet_url"]),
+            "https://docs.google.com/spreadsheets/d/11NdbYyFY0GLyv3BpJdOZa0eZcp0cNu6JxtrcIdgI7-4/export?format=csv&gid=230230718",
         )
-        self.assertEqual(
-            normalize_google_sheet_csv_url(config["interview"]["sheet_url"]),
-            "https://docs.google.com/spreadsheets/d/11NdbYyFY0GLyv3BpJdOZa0eZcp0cNu6JxtrcIdgI7-4/export?format=csv&gid=1825775310",
-        )
+
+    def test_interview_tts_creates_missing_question_and_strong_answer_audio(self):
+        row = {
+            "_line": 2,
+            "question": "Tell me about yourself.",
+            "weak_answer": "I am hardworking.",
+            "strong_answer": "I have two years of experience.",
+            "question_audio": "",
+            "answer_audio": "recorded_answer.mp3",
+        }
+        with patch.object(interview_short_generator.tts_helper, "speak", return_value="question.mp3") as speak:
+            interview_short_generator.attach_tts(row, {"enabled": True})
+
+        speak.assert_called_once_with(row["question"], {"enabled": True})
+        self.assertEqual(row["question_audio"], "question.mp3")
+        self.assertEqual(row["answer_audio"], "recorded_answer.mp3")
+        wr_row = interview_short_generator.to_wr_row(row)
+        self.assertEqual(wr_row["wrong_audio"], "question.mp3")
+        self.assertEqual(wr_row["correct_audio"], "recorded_answer.mp3")
+
+    def test_hired_tts_generates_configured_voice_phrases(self):
+        with patch.object(hired_short_generator.tts_helper, "ensure_phrases") as ensure_phrases:
+            hired_short_generator.ensure_tts_phrases({}, hired_short_generator.HR_DEFAULTS)
+
+        phrases = ensure_phrases.call_args.args[2]
+        self.assertEqual(phrases["interviewer_asks"], "The interviewer asks...")
+        self.assertEqual(phrases["who_gets_the_job"], "Who gets the job? Comment A or B!")
+        self.assertEqual(phrases["outro"], "Follow for more interview tips!")
+
+    def test_run_all_forwards_tts_to_supported_generators(self):
+        project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        runner_path = os.path.join(project_root, "Scripts", "run_all.py")
+        spec = importlib.util.spec_from_file_location("content_run_all_tts_test", runner_path)
+        runner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runner)
+
+        calls = []
+        with patch.object(runner, "run_script", side_effect=lambda *args: calls.append(args)):
+            for content_type, script_name in (
+                ("interview", "interview_short_generator.py"),
+                ("paragraph", "paragraph_short_generator.py"),
+                ("hired", "hired_short_generator.py"),
+            ):
+                with patch("sys.argv", ["run_all.py", content_type, "--skip-sync", "--tts"]):
+                    runner.main()
+                self.assertEqual(calls[-1][0], script_name)
+                self.assertIn("--tts", calls[-1])
 
     def test_missing_sheet_url_preserves_existing_fallback_csv(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -65,12 +112,15 @@ class DataSourceTests(unittest.TestCase):
         self.assertIn("diwali", run_all_help.stdout.lower())
         self.assertIn("interview", run_all_help.stdout.lower())
         self.assertIn("paragraph", run_all_help.stdout.lower())
+        self.assertIn("hired", run_all_help.stdout.lower())
+        self.assertIn("--tts", run_all_help.stdout.lower())
 
         sync_help = subprocess.run([sys.executable, os.path.join(project_root, "Scripts", "sync_google_sheets.py"), "--help"], capture_output=True, text=True)
         self.assertEqual(sync_help.returncode, 0)
         self.assertIn("diwali", sync_help.stdout.lower())
         self.assertIn("interview", sync_help.stdout.lower())
         self.assertIn("paragraph", sync_help.stdout.lower())
+        self.assertIn("hired", sync_help.stdout.lower())
 
     def test_wrong_right_preview_is_integrated_with_runners(self):
         project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))

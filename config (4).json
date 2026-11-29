@@ -1,0 +1,1789 @@
+{
+  "fonts_dir": "fonts",
+  "branding": {
+    "logo_path": "branding/English_Made_Playful_animated.webp",
+    "logo_opacity": 1.0,
+    "logo_corner": "top-right",
+    "logo_size": 55,
+    "social_path": "branding/Social_Icons_animated.webp",
+    "social_size": [
+      215,
+      60
+    ],
+    "follow_title": "FOLLOW US",
+    "follow_subtitle": "for a new word every day",
+    "social": {
+      "instagram": "IG",
+      "youtube": "YT",
+      "facebook": "f"
+    }
+  },
+  "background": {
+    "preset": "classic_white",
+    "base_color": "white",
+    "dot_color": "dots",
+    "frame_color": "yellow",
+    "outline_color": "navy",
+    "band_color": "yellow",
+    "dot_pattern": true,
+    "show_border": true
+  },
+  "background_presets": {
+    "classic_white": {
+      "base_color": "white",
+      "dot_color": "dots",
+      "frame_color": "yellow",
+      "outline_color": "navy",
+      "band_color": "yellow",
+      "dot_pattern": true,
+      "show_border": true
+    },
+    "deep_navy": {
+      "base_color": "navy",
+      "dot_color": "yellow",
+      "frame_color": "yellow",
+      "outline_color": "cream",
+      "band_color": "yellow",
+      "dot_pattern": true,
+      "show_border": true
+    },
+    "soft_cream": {
+      "base_color": "cream",
+      "dot_color": "yellow",
+      "frame_color": "navy",
+      "outline_color": "navy",
+      "band_color": "yellow",
+      "dot_pattern": true,
+      "show_border": true
+    },
+    "soft_grey": {
+      "base_color": "grey",
+      "dot_color": "white",
+      "frame_color": "navy",
+      "outline_color": "navy",
+      "band_color": "yellow",
+      "dot_pattern": true,
+      "show_border": true
+    },
+    "forest_green": {
+      "base_color": "green",
+      "dot_color": "yellow",
+      "frame_color": "yellow",
+      "outline_color": "navy",
+      "band_color": "yellow",
+      "dot_pattern": true,
+      "show_border": true
+    }
+  },
+  "style_mode": "cycle",
+  "styles": [
+    {
+      "name": "classic-dots",
+      "colors": {
+        "gold_frame": [
+          201,
+          132,
+          0
+        ],
+        "ink_line": [
+          20,
+          33,
+          61
+        ]
+      },
+      "background": {
+        "base_color": "white",
+        "dot_color": "dots",
+        "band_color": "gold_frame",
+        "outline_color": "ink_line",
+        "pattern": "dots",
+        "show_border": true
+      }
+    },
+    {
+      "name": "mint-diagonal",
+      "colors": {
+        "mint": [
+          221,
+          246,
+          232
+        ],
+        "mint_pattern": [
+          168,
+          224,
+          193
+        ],
+        "mint_band": [
+          8,
+          99,
+          69
+        ],
+        "mint_line": [
+          4,
+          58,
+          41
+        ],
+        "cream": [
+          255,
+          255,
+          255
+        ]
+      },
+      "background": {
+        "base_color": "mint",
+        "dot_color": "mint_pattern",
+        "band_color": "mint_band",
+        "outline_color": "mint_line",
+        "pattern": "diagonal",
+        "show_border": true
+      }
+    },
+    {
+      "name": "peach-waves",
+      "colors": {
+        "peach": [
+          255,
+          231,
+          220
+        ],
+        "peach_pattern": [
+          247,
+          192,
+          172
+        ],
+        "coral_deep": [
+          196,
+          48,
+          43
+        ],
+        "maroon_line": [
+          112,
+          20,
+          28
+        ],
+        "cream": [
+          255,
+          255,
+          255
+        ]
+      },
+      "background": {
+        "base_color": "peach",
+        "dot_color": "peach_pattern",
+        "band_color": "coral_deep",
+        "outline_color": "maroon_line",
+        "pattern": "waves",
+        "show_border": true
+      },
+      "branding": {
+        "logo_corner": "top-left"
+      }
+    },
+    {
+      "name": "sky-grid",
+      "colors": {
+        "sky": [
+          222,
+          237,
+          255
+        ],
+        "sky_pattern": [
+          178,
+          205,
+          250
+        ],
+        "royal": [
+          29,
+          62,
+          170
+        ],
+        "royal_line": [
+          14,
+          30,
+          98
+        ],
+        "cream": [
+          255,
+          255,
+          255
+        ]
+      },
+      "background": {
+        "base_color": "sky",
+        "dot_color": "sky_pattern",
+        "band_color": "royal",
+        "outline_color": "royal_line",
+        "pattern": "grid",
+        "show_border": true
+      }
+    },
+    {
+      "name": "pure-white-navy",
+      "colors": {
+        "pure_white": [
+          255,
+          255,
+          255
+        ],
+        "navy_frame": [
+          20,
+          33,
+          61
+        ],
+        "cream": [
+          255,
+          255,
+          255
+        ],
+        "navy_pattern": [
+          208,
+          215,
+          230
+        ]
+      },
+      "background": {
+        "base_color": "pure_white",
+        "dot_color": "navy_pattern",
+        "band_color": "navy_frame",
+        "outline_color": "navy_frame",
+        "pattern": "plus",
+        "show_border": true
+      }
+    }
+  ],
+  "audio": {
+    "enabled": true,
+    "volume": 0.2,
+    "music_dir": "Audio/General",
+    "music_volume": 0.8,
+    "music_fade_in": 1.0,
+    "music_fade_out": 1.4,
+    "whoosh": false,
+    "transition_voice": true,
+    "tick_hz": [
+      660,
+      740,
+      880
+    ],
+    "clock_ticks": true,
+    "riser": true
+  },
+  "data_source": {
+    "type": "csv_url",
+    "url": "https://docs.google.com/spreadsheets/d/11NdbYyFY0GLyv3BpJdOZa0eZcp0cNu6JxtrcIdgI7-4/export?format=csv&gid=0",
+    "path": "Input/Quiz/quiz_questions.csv",
+    "fallback_to_local": true
+  },
+  "english": {
+    "voice": {
+      "enabled": true,
+      "folder": "Audio/Voice/Quiz",
+      "gain": 1.0,
+      "effects_scale": 0.5,
+      "music_duck": 0.45,
+      "clips": [
+        { "file": "choose_answer", "scene": "question", "at": 0.15 },
+        { "file": "answer_is", "scene": "answer", "end_at": 0.35 },
+        { "file": "why", "scene": "answer", "at": 1.0 },
+        { "file": "outro", "scene": "answer", "at": -3.0 }
+      ]
+    },
+    "colors": {
+      "navy": [
+        20,
+        33,
+        61
+      ],
+      "yellow": [
+        255,
+        210,
+        63
+      ],
+      "cream": [
+        255,
+        243,
+        196
+      ],
+      "grey": [
+        210,
+        214,
+        220
+      ],
+      "green": [
+        20,
+        128,
+        74
+      ],
+      "white": [
+        255,
+        255,
+        255
+      ],
+      "dots": [
+        243,
+        222,
+        154
+      ]
+    },
+    "background": {
+      "preset": "classic_white"
+    },
+    "styles": [
+      {
+        "name": "english-navy-gold",
+        "colors": {
+          "gold_frame": [
+            201,
+            132,
+            0
+          ],
+          "ink_line": [
+            20,
+            33,
+            61
+          ]
+        },
+        "background": {
+          "base_color": "white",
+          "dot_color": "dots",
+          "band_color": "gold_frame",
+          "outline_color": "ink_line",
+          "pattern": "dots",
+          "show_border": true
+        }
+      },
+      {
+        "name": "english-slate-cream",
+        "colors": {
+          "slate": [
+            84,
+            91,
+            103
+          ],
+          "slate_pattern": [
+            167,
+            170,
+            177
+          ],
+          "slate_bg": [
+            248,
+            246,
+            241
+          ],
+          "ink_line": [
+            20,
+            33,
+            61
+          ]
+        },
+        "background": {
+          "base_color": "slate_bg",
+          "dot_color": "slate_pattern",
+          "band_color": "slate",
+          "outline_color": "ink_line",
+          "pattern": "grid",
+          "show_border": true
+        }
+      },
+      {
+        "name": "english-mint-ink",
+        "colors": {
+          "mint": [
+            218,
+            241,
+            226
+          ],
+          "mint_pattern": [
+            155,
+            204,
+            169
+          ],
+          "mint_band": [
+            30,
+            110,
+            69
+          ],
+          "mint_line": [
+            18,
+            58,
+            42
+          ]
+        },
+        "background": {
+          "base_color": "mint",
+          "dot_color": "mint_pattern",
+          "band_color": "mint_band",
+          "outline_color": "mint_line",
+          "pattern": "diagonal",
+          "show_border": true
+        }
+      },
+      {
+        "name": "english-peach-navy",
+        "colors": {
+          "peach": [
+            255,
+            234,
+            222
+          ],
+          "peach_pattern": [
+            247,
+            190,
+            165
+          ],
+          "peach_band": [
+            212,
+            90,
+            60
+          ],
+          "ink_line": [
+            26,
+            38,
+            54
+          ]
+        },
+        "background": {
+          "base_color": "peach",
+          "dot_color": "peach_pattern",
+          "band_color": "peach_band",
+          "outline_color": "ink_line",
+          "pattern": "waves",
+          "show_border": true
+        }
+      }
+    ]
+  },
+  "word": {
+    "voice": {
+      "enabled": true,
+      "folder": "Audio/Voice/Word",
+      "gain": 1.0,
+      "effects_scale": 0.5,
+      "music_duck": 0.45,
+      "clips": [
+        { "file": "word_of_the_day", "scene": "word", "at": 0.15 },
+        { "file": "do_you_know", "scene": "word", "at": 1.45 },
+        { "file": "it_means", "scene": "meaning", "end_at": 0.3 },
+        { "file": "for_example", "scene": "example", "end_at": 0.3 },
+        { "file": "outro", "scene": "example", "at": -3.0 }
+      ]
+    },
+    "sheet_url": "https://docs.google.com/spreadsheets/d/11NdbYyFY0GLyv3BpJdOZa0eZcp0cNu6JxtrcIdgI7-4/export?format=csv&gid=582578450",
+    "csv_fallback": "Input/WordMeaning/word_meaning.csv",
+    "cache_file": "Testing/word_sheet_cache.csv",
+    "title": "WORD OF THE DAY",
+    "hint": "Do you know the meaning?",
+    "follow_text": "FOLLOW for a new word every day",
+    "labels": {
+      "meaning_en": "MEANING",
+      "meaning_hi": "अर्थ",
+      "example_en": "EXAMPLE",
+      "example_hi": "उदाहरण"
+    },
+    "background": {
+      "preset": "soft_grey"
+    },
+    "colors": {
+      "navy": [
+        20,
+        33,
+        61
+      ],
+      "yellow": [
+        255,
+        210,
+        63
+      ],
+      "cream": [
+        255,
+        243,
+        196
+      ],
+      "grey": [
+        210,
+        214,
+        220
+      ],
+      "green": [
+        20,
+        128,
+        74
+      ],
+      "white": [
+        255,
+        255,
+        255
+      ],
+      "dots": [
+        243,
+        222,
+        154
+      ]
+    },
+    "styles": [
+      {
+        "name": "word-grey-white",
+        "colors": {
+          "soft_grey": [
+            210,
+            214,
+            220
+          ],
+          "soft_grey_pattern": [
+            184,
+            188,
+            194
+          ],
+          "ink_line": [
+            20,
+            33,
+            61
+          ]
+        },
+        "background": {
+          "base_color": "soft_grey",
+          "dot_color": "soft_grey_pattern",
+          "band_color": "ink_line",
+          "outline_color": "ink_line",
+          "pattern": "plus",
+          "show_border": true
+        }
+      },
+      {
+        "name": "word-mint-slate",
+        "colors": {
+          "mint_bg": [
+            229,
+            246,
+            236
+          ],
+          "mint_pattern": [
+            181,
+            217,
+            195
+          ],
+          "mint_band": [
+            24,
+            96,
+            75
+          ],
+          "ink_line": [
+            26,
+            39,
+            51
+          ]
+        },
+        "background": {
+          "base_color": "mint_bg",
+          "dot_color": "mint_pattern",
+          "band_color": "mint_band",
+          "outline_color": "ink_line",
+          "pattern": "grid",
+          "show_border": true
+        }
+      },
+      {
+        "name": "word-royal-cream",
+        "colors": {
+          "royal": [
+            39,
+            68,
+            150
+          ],
+          "cream_bg": [
+            255,
+            250,
+            245
+          ],
+          "royal_pattern": [
+            183,
+            199,
+            237
+          ],
+          "ink_line": [
+            20,
+            33,
+            61
+          ]
+        },
+        "background": {
+          "base_color": "cream_bg",
+          "dot_color": "royal_pattern",
+          "band_color": "royal",
+          "outline_color": "ink_line",
+          "pattern": "dots",
+          "show_border": true
+        }
+      }
+    ]
+  },
+  "idiom": {
+    "voice": {
+      "enabled": true,
+      "folder": "Audio/Voice/Idiom",
+      "gain": 1.0,
+      "effects_scale": 0.5,
+      "music_duck": 0.45,
+      "clips": [
+        { "file": "idiom_of_the_day", "scene": "question", "at": 0.15 },
+        { "file": "guess_meaning", "scene": "question", "at": 1.45 },
+        { "file": "it_means", "scene": "answer", "end_at": 0.3 },
+        { "file": "for_example", "scene": "answer", "at": 0.45 },
+        { "file": "outro", "scene": "answer", "at": -3.0 }
+      ]
+    },
+    "sheet_url": "https://docs.google.com/spreadsheets/d/11NdbYyFY0GLyv3BpJdOZa0eZcp0cNu6JxtrcIdgI7-4/export?format=csv&gid=400162644",
+    "csv_fallback": "Input/Idioms/idioms.csv",
+    "cache_file": "Testing/idiom_sheet_cache.csv",
+    "title": "IDIOM OF THE DAY",
+    "prompt": "Can you guess the meaning?",
+    "means_label": "MEANS",
+    "example_label": "EXAMPLE",
+    "origin_prefix": "Did you know? ",
+    "follow_text": "Follow for a new idiom every day",
+    "background": {
+      "preset": "forest_green"
+    },
+    "colors": {
+      "navy": [
+        20,
+        33,
+        61
+      ],
+      "yellow": [
+        255,
+        210,
+        63
+      ],
+      "cream": [
+        255,
+        243,
+        196
+      ],
+      "grey": [
+        210,
+        214,
+        220
+      ],
+      "green": [
+        20,
+        128,
+        74
+      ],
+      "white": [
+        255,
+        255,
+        255
+      ],
+      "dots": [
+        243,
+        222,
+        154
+      ]
+    },
+    "styles": [
+      {
+        "name": "idiom-forest-green",
+        "colors": {
+          "forest": [
+            17,
+            113,
+            71
+          ],
+          "forest_pattern": [
+            146,
+            204,
+            173
+          ],
+          "forest_line": [
+            13,
+            52,
+            36
+          ]
+        },
+        "background": {
+          "base_color": "cream",
+          "dot_color": "forest_pattern",
+          "band_color": "forest",
+          "outline_color": "forest_line",
+          "pattern": "diagonal",
+          "show_border": true
+        }
+      },
+      {
+        "name": "idiom-peach-ink",
+        "colors": {
+          "peach_bg": [
+            255,
+            232,
+            223
+          ],
+          "peach_pattern": [
+            248,
+            190,
+            171
+          ],
+          "peach_band": [
+            194,
+            62,
+            46
+          ],
+          "ink_line": [
+            45,
+            23,
+            17
+          ]
+        },
+        "background": {
+          "base_color": "peach_bg",
+          "dot_color": "peach_pattern",
+          "band_color": "peach_band",
+          "outline_color": "ink_line",
+          "pattern": "waves",
+          "show_border": true
+        }
+      },
+      {
+        "name": "idiom-navy-cream",
+        "colors": {
+          "navy_band": [
+            29,
+            52,
+            92
+          ],
+          "navy_pattern": [
+            177,
+            192,
+            224
+          ],
+          "soft_bg": [
+            250,
+            246,
+            238
+          ],
+          "ink_line": [
+            20,
+            33,
+            61
+          ]
+        },
+        "background": {
+          "base_color": "soft_bg",
+          "dot_color": "navy_pattern",
+          "band_color": "navy_band",
+          "outline_color": "ink_line",
+          "pattern": "grid",
+          "show_border": true
+        }
+      }
+    ]
+  },
+  "wrongright": {
+    "sheet_url": "https://docs.google.com/spreadsheets/d/11NdbYyFY0GLyv3BpJdOZa0eZcp0cNu6JxtrcIdgI7-4/edit?gid=1922659379#gid=1922659379",
+    "csv_fallback": "Input/WrongRight/wrong_right.csv",
+    "cache_file": "Testing/wrong_right_sheet_cache.csv",
+    "title": "SAY IT RIGHT",
+    "prompt": "Can you fix this sentence?",
+    "answer_title": "SAY THIS INSTEAD",
+    "wrong_label": "WRONG",
+    "correct_label": "CORRECT",
+    "why_label": "WHY?",
+    "example_prefix": "e.g. ",
+    "follow_text": "Follow for a new tip every day",
+    "durations": [5.5, 8.0],
+    "countdown_start": 2.0,
+    "wrong_color": [214, 45, 60],
+    "voice": {
+      "enabled": true,
+      "folder": "Audio/Voice/WrongRight",
+      "files": {
+        "dont_say_this": "dont_say_this",
+        "can_you_fix_it": "can_you_fix_it",
+        "instead_say_this": "instead_say_this",
+        "why": "why"
+      },
+      "gain": 1.0,
+      "gap": 0.15,
+      "effects_scale": 0.5,
+      "music_duck": 0.45
+    },
+    "background": {
+      "preset": "soft_grey"
+    },
+    "styles": [
+      {
+        "name": "wrong-red-white",
+        "colors": {
+          "red_error": [
+            214,
+            45,
+            60
+          ],
+          "ink_line": [
+            20,
+            33,
+            61
+          ],
+          "soft_white": [
+            250,
+            250,
+            250
+          ]
+        },
+        "background": {
+          "base_color": "soft_white",
+          "dot_color": "grey",
+          "band_color": "red_error",
+          "outline_color": "ink_line",
+          "pattern": "plus",
+          "show_border": true
+        }
+      },
+      {
+        "name": "wrong-grey-navy",
+        "colors": {
+          "grey_bg": [
+            212,
+            217,
+            223
+          ],
+          "grey_pattern": [
+            178,
+            185,
+            194
+          ],
+          "navy_band": [
+            25,
+            37,
+            54
+          ]
+        },
+        "background": {
+          "base_color": "grey_bg",
+          "dot_color": "grey_pattern",
+          "band_color": "navy_band",
+          "outline_color": "navy_band",
+          "pattern": "grid",
+          "show_border": true
+        }
+      },
+      {
+        "name": "wrong-mint-ink",
+        "colors": {
+          "mint_bg": [
+            230,
+            246,
+            236
+          ],
+          "mint_pattern": [
+            175,
+            216,
+            196
+          ],
+          "mint_band": [
+            22,
+            125,
+            92
+          ],
+          "ink_line": [
+            20,
+            33,
+            61
+          ]
+        },
+        "background": {
+          "base_color": "mint_bg",
+          "dot_color": "mint_pattern",
+          "band_color": "mint_band",
+          "outline_color": "ink_line",
+          "pattern": "diagonal",
+          "show_border": true
+        }
+      }
+    ]
+  },
+  "interview": {
+    "sheet_url": "",
+    "csv_fallback": "Input/Interview/interview.csv",
+    "cache_file": "Testing/interview_sheet_cache.csv",
+    "images_dir": "Input/Interview/Images",
+    "image_height": 96,
+    "title": "INTERVIEW ENGLISH",
+    "prompt": "Would this get you hired?",
+    "answer_title": "SAY THIS INSTEAD",
+    "question_label": "INTERVIEWER ASKS",
+    "wrong_label": "WEAK",
+    "correct_label": "STRONG",
+    "why_label": "WHY IT WORKS",
+    "follow_text": "Follow for a new interview tip",
+    "durations": [6.0, 8.0],
+    "countdown_start": 2.5,
+    "voice": {
+      "enabled": true,
+      "folder": "Audio/Voice/Interview",
+      "files": {
+        "dont_say_this": "interviewer_asks",
+        "can_you_fix_it": "would_you_get_hired",
+        "instead_say_this": "say_this_instead",
+        "why": "why_it_works"
+      },
+      "gain": 1.0,
+      "gap": 0.15,
+      "effects_scale": 0.5,
+      "music_duck": 0.45
+    },
+    "background": {
+      "preset": "soft_cream"
+    }
+  },
+  "paragraph": {
+    "sheet_url": "",
+    "csv_fallback": "Input/Paragraph/paragraph.csv",
+    "cache_file": "Testing/paragraph_sheet_cache.csv",
+    "images_dir": "Input/Paragraph/Images",
+    "audio_folder": "Audio/Voice/Paragraph",
+    "title": "READ ALOUD",
+    "hook": "Can you read this out loud?",
+    "outro_title": "NOW YOUR TURN",
+    "outro_text": "Read it aloud again!",
+    "words_label": "WORDS TO REMEMBER",
+    "intro_seconds": 2.6,
+    "outro_seconds": 4.0,
+    "font_size": 23,
+    "wpm": 120,
+    "image_height": 190,
+    "tts_voice": "en-IN-NeerjaNeural",
+    "tts_rate": "-5%",
+    "gain": 1.0,
+    "music_duck": 0.3,
+    "effects_scale": 0.6,
+    "background": {
+      "preset": "soft_cream"
+    }
+  },
+  "hired": {
+    "sheet_url": "",
+    "csv_fallback": "Input/Hired/hired.csv",
+    "cache_file": "Testing/hired_sheet_cache.csv",
+    "title": "HIRED OR REJECTED?",
+    "prompt": "Same question. Two answers.",
+    "vote_text": "Who gets the job?  Comment A or B",
+    "verdict_title": "THE VERDICT",
+    "hired_text": "HIRED",
+    "rejected_text": "REJECTED",
+    "durations": [9.0, 9.5],
+    "countdown_start": 6.0,
+    "voice": {
+      "enabled": true,
+      "folder": "Audio/Voice/Hired"
+    }
+  },
+  "diwali_greetings": {
+    "sheet_url": "",
+    "csv_fallback": "Input/Diwali/diwali_greetings.csv",
+    "cache_file": "Testing/diwali_greetings_cache.csv",
+    "title": "DIWALI GREETINGS",
+    "instruction": "Spot the mistake",
+    "hint": "Fix the greeting before the timer ends!",
+    "wrong_label": "WRONG",
+    "correct_label": "CORRECT",
+    "answer_label": "SAY IT RIGHT",
+    "why_label": "WHY?",
+    "follow_title": "FOLLOW US",
+    "durations": [6.5, 7.0],
+    "countdown_start": 3.0
+  },
+  "diwali": {
+    "sheet_url": "https://docs.google.com/spreadsheets/d/11NdbYyFY0GLyv3BpJdOZa0eZcp0cNu6JxtrcIdgI7-4/export?format=csv&gid=788906487",
+    "csv_fallback": "Input/Diwali/diwali_quiz.csv",
+    "cache_file": "Testing/diwali_sheet_cache.csv",
+    "title": "DIWALI QUIZ",
+    "instruction": "Choose the correct word",
+    "answer_label": "ANSWER",
+    "why_label": "WHY?",
+    "follow_title": "FOLLOW US",
+    "durations": [
+      6.5,
+      7.0
+    ],
+    "countdown_start": 5.0,
+    "theme_mode": "cycle",
+    "themes": [
+      {
+        "name": "midnight-gold",
+        "bg_top": [
+          22,
+          9,
+          56
+        ],
+        "bg_bottom": [
+          78,
+          16,
+          92
+        ],
+        "text": [
+          255,
+          241,
+          208
+        ],
+        "card_fill": [
+          48,
+          16,
+          80
+        ],
+        "card_outline": [
+          255,
+          196,
+          60
+        ],
+        "accent": [
+          255,
+          180,
+          36
+        ],
+        "ink": [
+          40,
+          12,
+          58
+        ],
+        "correct": [
+          14,
+          150,
+          104
+        ],
+        "correct_text": [
+          255,
+          255,
+          255
+        ],
+        "band": [
+          255,
+          150,
+          20
+        ],
+        "frame_line": [
+          255,
+          214,
+          110
+        ],
+        "mandala": [
+          255,
+          196,
+          60
+        ],
+        "wire": [
+          170,
+          138,
+          80
+        ],
+        "diya_body": [
+          214,
+          96,
+          30
+        ],
+        "diya_gold": [
+          255,
+          208,
+          90
+        ],
+        "bulbs": [
+          [
+            255,
+            196,
+            60
+          ],
+          [
+            255,
+            96,
+            170
+          ],
+          [
+            255,
+            140,
+            40
+          ],
+          [
+            120,
+            214,
+            255
+          ],
+          [
+            170,
+            255,
+            140
+          ]
+        ],
+        "fireworks": [
+          [
+            [
+              255,
+              214,
+              102
+            ],
+            [
+              255,
+              240,
+              180
+            ]
+          ],
+          [
+            [
+              255,
+              138,
+              40
+            ],
+            [
+              255,
+              200,
+              90
+            ]
+          ],
+          [
+            [
+              255,
+              92,
+              170
+            ],
+            [
+              255,
+              170,
+              214
+            ]
+          ],
+          [
+            [
+              170,
+              140,
+              255
+            ],
+            [
+              236,
+              222,
+              255
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "royal-magenta",
+        "bg_top": [
+          52,
+          6,
+          62
+        ],
+        "bg_bottom": [
+          150,
+          24,
+          90
+        ],
+        "text": [
+          255,
+          238,
+          214
+        ],
+        "card_fill": [
+          84,
+          12,
+          70
+        ],
+        "card_outline": [
+          255,
+          206,
+          92
+        ],
+        "accent": [
+          255,
+          196,
+          48
+        ],
+        "ink": [
+          66,
+          8,
+          52
+        ],
+        "correct": [
+          20,
+          150,
+          110
+        ],
+        "correct_text": [
+          255,
+          255,
+          255
+        ],
+        "band": [
+          255,
+          122,
+          32
+        ],
+        "frame_line": [
+          255,
+          196,
+          120
+        ],
+        "mandala": [
+          255,
+          170,
+          90
+        ],
+        "wire": [
+          190,
+          120,
+          110
+        ],
+        "diya_body": [
+          220,
+          100,
+          34
+        ],
+        "diya_gold": [
+          255,
+          214,
+          110
+        ],
+        "bulbs": [
+          [
+            255,
+            206,
+            92
+          ],
+          [
+            255,
+            120,
+            190
+          ],
+          [
+            255,
+            150,
+            60
+          ],
+          [
+            255,
+            255,
+            255
+          ],
+          [
+            255,
+            90,
+            120
+          ]
+        ],
+        "fireworks": [
+          [
+            [
+              255,
+              214,
+              102
+            ],
+            [
+              255,
+              240,
+              180
+            ]
+          ],
+          [
+            [
+              255,
+              110,
+              190
+            ],
+            [
+              255,
+              190,
+              225
+            ]
+          ],
+          [
+            [
+              255,
+              150,
+              60
+            ],
+            [
+              255,
+              210,
+              120
+            ]
+          ],
+          [
+            [
+              255,
+              235,
+              240
+            ],
+            [
+              255,
+              190,
+              210
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "saffron-sunset",
+        "bg_top": [
+          14,
+          18,
+          60
+        ],
+        "bg_bottom": [
+          168,
+          52,
+          22
+        ],
+        "text": [
+          255,
+          243,
+          214
+        ],
+        "card_fill": [
+          26,
+          24,
+          76
+        ],
+        "card_outline": [
+          255,
+          184,
+          60
+        ],
+        "accent": [
+          255,
+          178,
+          40
+        ],
+        "ink": [
+          30,
+          16,
+          52
+        ],
+        "correct": [
+          16,
+          142,
+          98
+        ],
+        "correct_text": [
+          255,
+          255,
+          255
+        ],
+        "band": [
+          255,
+          146,
+          24
+        ],
+        "frame_line": [
+          255,
+          208,
+          110
+        ],
+        "mandala": [
+          255,
+          190,
+          70
+        ],
+        "wire": [
+          160,
+          130,
+          90
+        ],
+        "diya_body": [
+          196,
+          84,
+          24
+        ],
+        "diya_gold": [
+          255,
+          214,
+          100
+        ],
+        "bulbs": [
+          [
+            255,
+            196,
+            60
+          ],
+          [
+            255,
+            120,
+            40
+          ],
+          [
+            255,
+            236,
+            160
+          ],
+          [
+            255,
+            92,
+            150
+          ],
+          [
+            120,
+            200,
+            255
+          ]
+        ],
+        "fireworks": [
+          [
+            [
+              255,
+              214,
+              102
+            ],
+            [
+              255,
+              240,
+              180
+            ]
+          ],
+          [
+            [
+              255,
+              138,
+              40
+            ],
+            [
+              255,
+              200,
+              90
+            ]
+          ],
+          [
+            [
+              255,
+              92,
+              150
+            ],
+            [
+              255,
+              170,
+              205
+            ]
+          ],
+          [
+            [
+              120,
+              200,
+              255
+            ],
+            [
+              220,
+              240,
+              255
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "emerald-peacock",
+        "bg_top": [
+          4,
+          40,
+          48
+        ],
+        "bg_bottom": [
+          10,
+          92,
+          78
+        ],
+        "text": [
+          255,
+          246,
+          220
+        ],
+        "card_fill": [
+          8,
+          56,
+          62
+        ],
+        "card_outline": [
+          255,
+          204,
+          84
+        ],
+        "accent": [
+          255,
+          184,
+          40
+        ],
+        "ink": [
+          6,
+          40,
+          44
+        ],
+        "correct": [
+          255,
+          184,
+          40
+        ],
+        "correct_text": [
+          6,
+          40,
+          44
+        ],
+        "band": [
+          255,
+          176,
+          32
+        ],
+        "frame_line": [
+          255,
+          226,
+          150
+        ],
+        "mandala": [
+          255,
+          214,
+          120
+        ],
+        "wire": [
+          150,
+          170,
+          120
+        ],
+        "diya_body": [
+          210,
+          100,
+          30
+        ],
+        "diya_gold": [
+          255,
+          214,
+          110
+        ],
+        "bulbs": [
+          [
+            255,
+            204,
+            84
+          ],
+          [
+            255,
+            120,
+            160
+          ],
+          [
+            255,
+            150,
+            50
+          ],
+          [
+            130,
+            230,
+            255
+          ],
+          [
+            190,
+            255,
+            170
+          ]
+        ],
+        "fireworks": [
+          [
+            [
+              255,
+              214,
+              102
+            ],
+            [
+              255,
+              240,
+              180
+            ]
+          ],
+          [
+            [
+              255,
+              110,
+              160
+            ],
+            [
+              255,
+              190,
+              215
+            ]
+          ],
+          [
+            [
+              200,
+              255,
+              230
+            ],
+            [
+              255,
+              255,
+              255
+            ]
+          ],
+          [
+            [
+              255,
+              150,
+              50
+            ],
+            [
+              255,
+              210,
+              120
+            ]
+          ]
+        ]
+      }
+    ],
+    "decor": {
+      "mandala": {
+        "enabled": true,
+        "alpha": 0.13
+      },
+      "string_lights": {
+        "enabled": true,
+        "swags": 3,
+        "bulbs_per_swag": 6
+      },
+      "diyas": {
+        "enabled": true,
+        "count": 5,
+        "size": 42,
+        "base_y": 620
+      },
+      "twinkles": {
+        "enabled": true,
+        "count": 38
+      },
+      "fireworks": {
+        "enabled": true,
+        "particles": 72,
+        "question_opacity": 0.75,
+        "answer_opacity": 0.85,
+        "question": [
+          [
+            0.7,
+            62,
+            168,
+            62,
+            0
+          ],
+          [
+            1.9,
+            300,
+            205,
+            58,
+            2
+          ],
+          [
+            3.3,
+            180,
+            160,
+            70,
+            1
+          ],
+          [
+            4.4,
+            62,
+            215,
+            54,
+            3
+          ],
+          [
+            4.9,
+            300,
+            165,
+            56,
+            0
+          ]
+        ],
+        "answer": [
+          [
+            0.15,
+            180,
+            435,
+            90,
+            0
+          ],
+          [
+            0.8,
+            50,
+            105,
+            56,
+            2
+          ],
+          [
+            1.2,
+            312,
+            118,
+            56,
+            1
+          ],
+          [
+            2.5,
+            180,
+            425,
+            84,
+            3
+          ],
+          [
+            3.6,
+            58,
+            425,
+            62,
+            1
+          ],
+          [
+            4.2,
+            302,
+            420,
+            62,
+            0
+          ],
+          [
+            5.0,
+            180,
+            435,
+            80,
+            2
+          ]
+        ],
+        "answer_in_front": true
+      },
+      "assets": [
+        {
+          "enabled": false,
+          "path": "branding/diwali/cracker.gif",
+          "corner": "top-left",
+          "size": [
+            40,
+            40
+          ],
+          "scene": "both",
+          "behind": false,
+          "opacity": 1.0,
+          "delay": 0.0,
+          "loop_mode": "loop"
+        }
+      ]
+    },
+    "sounds": {
+      "fireworks": false,
+      "chime": false,
+      "clock_ticks": true,
+      "clock_tick_volume": 0.08,
+      "digit_tone_volume": 0.8,
+      "transition_voice": false,
+      "effects_volume": 0.18,
+      "option_blips": false,
+      "riser": false,
+      "music": {
+        "enabled": true,
+        "folder": "Audio/Diwali",
+        "count": 1,
+        "volume": 0.18,
+        "crossfade": 1.2,
+        "fade_in": 0.4,
+        "fade_out": 1.2,
+        "random_start": false,
+        "shuffle": true,
+        "extensions": [".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac", ".opus"]
+      }
+    }
+  }
+}

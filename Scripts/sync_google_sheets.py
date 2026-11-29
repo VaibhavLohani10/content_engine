@@ -68,7 +68,7 @@ def sync_target(label, source_url, local_path):
 def main():
     parser = argparse.ArgumentParser(description="Refresh local Input CSV files from Google Sheets.")
     parser.add_argument("--config", default=os.path.join(PROJECT_ROOT, "config.json"), help="Project config JSON.")
-    parser.add_argument("--type", choices=["quiz", "word", "idiom", "diwali", "wrongright", "interview", "paragraph", "all"], default="all")
+    parser.add_argument("--type", choices=["quiz", "word", "idiom", "diwali", "wrongright", "interview", "paragraph", "hired", "all"], default="all")
     args = parser.parse_args()
 
     with open(args.config, "r", encoding="utf-8") as handle:
@@ -101,6 +101,10 @@ def main():
     if args.type in ("all", "paragraph"):
         paragraph_cfg = config.get("paragraph", {})
         sync_target("paragraph", paragraph_cfg.get("sheet_url"), paragraph_cfg.get("csv_fallback", "Input/Paragraph/paragraph.csv"))
+
+    if args.type in ("all", "hired"):
+        hired_cfg = config.get("hired", {})
+        sync_target("hired", hired_cfg.get("sheet_url"), hired_cfg.get("csv_fallback", "Input/Hired/hired.csv"))
 
 
 if __name__ == "__main__":

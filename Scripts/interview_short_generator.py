@@ -32,12 +32,14 @@ VOICE (optional, same system as the other scripts) - put recordings in  Audio/Vo
     say_this_instead    "Try this instead!"
     why_it_works        "Why it works?"
   plus optional per-row files named in question_audio / answer_audio.
+  Run with --tts to create missing question/answer clips and fixed phrases with edge-tts.
 
 Run:
     python interview_short_generator.py
     python interview_short_generator.py --input interview.csv --output videos_interview
     python interview_short_generator.py --preview        (PNG stills only, very fast)
     python interview_short_generator.py --limit 3 --gemini
+    python interview_short_generator.py --tts --limit 2
 """
 import argparse
 import base64
@@ -53,10 +55,14 @@ PROJECT_ROOT = os.path.abspath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 try:
     import english_short_generator as eg
-    import wrong_right_short_generator as wr
+    import Wrong_right_short_generator as wr
 except ImportError:
-    raise SystemExit("english_short_generator.py and wrong_right_short_generator.py must be in the same folder "
+    raise SystemExit("english_short_generator.py and Wrong_right_short_generator.py must be in the same folder "
                      "as this script.")
+try:
+    import tts_helper
+except ImportError:
+    tts_helper = None
 
 IV_DEFAULTS = {
     "sheet_url": "",
@@ -134,6 +140,12 @@ ALIASES = {
 }
 REQUIRED = ["question", "weak_answer", "strong_answer"]
 IMG_EXTS = (".png", ".jpg", ".jpeg", ".webp")
+VOICE_PHRASES = {
+    "dont_say_this": "The interviewer asks...",
+    "can_you_fix_it": "Would this answer get you hired?",
+    "instead_say_this": "Try this instead!",
+    "why": "Why it works?",
+}
 
 
 def cfg():
@@ -377,6 +389,16 @@ def to_wr_row(row):
             "wrong_audio": row.get("question_audio", ""), "correct_audio": row.get("answer_audio", "")}
 
 
+def attach_tts(row, settings):
+    """Create missing per-row interview speech using the shared Edge TTS cache."""
+    for audio_field, text_field in (("question_audio", "question"), ("answer_audio", "strong_answer")):
+        if row.get(audio_field):
+            continue
+        path = tts_helper.speak(row[text_field], settings)
+        if path:
+            row[audio_field] = path
+
+
 # ---------------------------------------------------------------- data + main
 
 def parse_rows(text):
@@ -406,6 +428,7 @@ def main():
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--style-start", type=int, default=0)
     parser.add_argument("--gemini", action="store_true", help="Generate missing pictures from image_prompt (needs GEMINI_API_KEY).")
+    parser.add_argument("--tts", action="store_true", help="Create missing interview voice clips with edge-tts.")
     args = parser.parse_args()
     if not os.path.isabs(args.output):
         args.output = os.path.abspath(os.path.join(PROJECT_ROOT, args.output))
@@ -423,6 +446,14 @@ def main():
     eg.configure(config)
     eg.FONT_DIRS.insert(0, args.fonts or os.path.join(PROJECT_ROOT, config["fonts_dir"]))
 
+    tts_settings = None
+    voice_conf = merged.get("voice", {})
+    if args.tts and voice_conf.get("enabled", True):
+        if tts_helper is None:
+            eg.note_once("Note: --tts needs tts_helper.py and edge-tts. Run: python -m pip install edge-tts")
+        else:
+            tts_settings = tts_helper.settings(config, "interview")
+
     # data loading reuses the wrong-vs-correct loader (sheet link / cache / local csv)
     text, source = wr.load_csv_text(args, merged)
     rows = parse_rows(text)
@@ -431,6 +462,11 @@ def main():
     if args.limit:
         rows = rows[: args.limit]
     print(f"Read {len(rows)} row(s) from {source}.")
+
+    if tts_settings is not None:
+        files = voice_conf.get("files", {})
+        phrases = {files.get(key, key): phrase for key, phrase in VOICE_PHRASES.items()}
+        tts_helper.ensure_phrases(tts_settings, wr.voice_folder(voice_conf), phrases)
 
     styles, mode = eg.get_styles(config, "interview")
     base_cache, last = {}, None
@@ -441,6 +477,8 @@ def main():
         if missing:
             raise SystemExit(f"Row {i}: missing value for {', '.join(missing)}")
         row["_index"] = i
+        if args.tts and tts_settings is not None:
+            attach_tts(row, tts_settings)
         row["_wr"] = to_wr_row(row)
         if styles:
             idx = eg.pick_style_index(len(styles), i - 1 + args.style_start, mode, last)

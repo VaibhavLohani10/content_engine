@@ -56,10 +56,10 @@ PROJECT_ROOT = os.path.abspath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 try:
     import english_short_generator as eg
-    import wrong_right_short_generator as wr
+    import Wrong_right_short_generator as wr
     import interview_short_generator as iv
 except ImportError:
-    raise SystemExit("english_short_generator.py, wrong_right_short_generator.py and interview_short_generator.py "
+    raise SystemExit("english_short_generator.py, Wrong_right_short_generator.py and interview_short_generator.py "
                      "must be in the same folder as this script.")
 
 PG_DEFAULTS = {

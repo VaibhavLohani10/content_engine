@@ -903,7 +903,7 @@
     ]
   },
   "interview": {
-    "sheet_url": "https://docs.google.com/spreadsheets/d/11NdbYyFY0GLyv3BpJdOZa0eZcp0cNu6JxtrcIdgI7-4/edit?gid=1825775310#gid=1825775310",
+    "sheet_url": "",
     "csv_fallback": "Input/Interview/interview.csv",
     "cache_file": "Testing/interview_sheet_cache.csv",
     "images_dir": "Input/Interview/Images",
@@ -937,7 +937,7 @@
     }
   },
   "paragraph": {
-    "sheet_url": "https://docs.google.com/spreadsheets/d/11NdbYyFY0GLyv3BpJdOZa0eZcp0cNu6JxtrcIdgI7-4/edit?gid=371315926#gid=371315926",
+    "sheet_url": "",
     "csv_fallback": "Input/Paragraph/paragraph.csv",
     "cache_file": "Testing/paragraph_sheet_cache.csv",
     "images_dir": "Input/Paragraph/Images",
@@ -959,6 +959,23 @@
     "effects_scale": 0.6,
     "background": {
       "preset": "soft_cream"
+    }
+  },
+  "hired": {
+    "sheet_url": "https://docs.google.com/spreadsheets/d/11NdbYyFY0GLyv3BpJdOZa0eZcp0cNu6JxtrcIdgI7-4/edit?gid=230230718#gid=230230718",
+    "csv_fallback": "Input/Hired/hired.csv",
+    "cache_file": "Testing/hired_sheet_cache.csv",
+    "title": "HIRED OR REJECTED?",
+    "prompt": "Same question. Two answers.",
+    "vote_text": "Who gets the job?  Comment A or B",
+    "verdict_title": "THE VERDICT",
+    "hired_text": "HIRED",
+    "rejected_text": "REJECTED",
+    "durations": [9.0, 9.5],
+    "countdown_start": 6.0,
+    "voice": {
+      "enabled": true,
+      "folder": "Audio/Voice/Hired"
     }
   },
   "diwali_greetings": {

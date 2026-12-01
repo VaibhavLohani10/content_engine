@@ -399,6 +399,17 @@ def attach_tts(row, settings):
             row[audio_field] = path
 
 
+def tts_voice_for_video(conf, settings):
+    voice = copy.deepcopy(conf.get("voice") or {})
+    if not settings.get("enabled", True):
+        return voice
+    files = voice.get("files", {})
+    for key, phrase in VOICE_PHRASES.items():
+        path = tts_helper.speak(phrase, settings)
+        files[key] = path
+    return voice
+
+
 # ---------------------------------------------------------------- data + main
 
 def parse_rows(text):
@@ -428,7 +439,7 @@ def main():
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--style-start", type=int, default=0)
     parser.add_argument("--gemini", action="store_true", help="Generate missing pictures from image_prompt (needs GEMINI_API_KEY).")
-    parser.add_argument("--tts", action="store_true", help="Create missing interview voice clips with edge-tts.")
+    parser.add_argument("--tts", action="store_true", help="Synthesize narration for each video with edge-tts.")
     args = parser.parse_args()
     if not os.path.isabs(args.output):
         args.output = os.path.abspath(os.path.join(PROJECT_ROOT, args.output))
@@ -463,11 +474,6 @@ def main():
         rows = rows[: args.limit]
     print(f"Read {len(rows)} row(s) from {source}.")
 
-    if tts_settings is not None:
-        files = voice_conf.get("files", {})
-        phrases = {files.get(key, key): phrase for key, phrase in VOICE_PHRASES.items()}
-        tts_helper.ensure_phrases(tts_settings, wr.voice_folder(voice_conf), phrases)
-
     styles, mode = eg.get_styles(config, "interview")
     base_cache, last = {}, None
     os.makedirs(args.output, exist_ok=True)
@@ -477,8 +483,10 @@ def main():
         if missing:
             raise SystemExit(f"Row {i}: missing value for {', '.join(missing)}")
         row["_index"] = i
+        video_tts_settings = None
         if args.tts and tts_settings is not None:
-            attach_tts(row, tts_settings)
+            video_tts_settings = tts_helper.for_video(tts_settings)
+            attach_tts(row, video_tts_settings)
         row["_wr"] = to_wr_row(row)
         if styles:
             idx = eg.pick_style_index(len(styles), i - 1 + args.style_start, mode, last)
@@ -490,6 +498,8 @@ def main():
             eg.configure(config)
             base = base_cache.setdefault(None, office_base(eg.make_base(), eg.CONFIG["wrongright"]))
         conf = eg.CONFIG["wrongright"]
+        if video_tts_settings is not None:
+            conf["voice"] = tts_voice_for_video(conf, video_tts_settings)
 
         row["_image"] = find_image(row, conf) if conf.get("image_height", 0) else None
         if args.gemini and not row["_image"] and row.get("image_prompt"):

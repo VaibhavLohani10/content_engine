@@ -1,5 +1,12 @@
 {
   "fonts_dir": "fonts",
+  "tts": {
+    "voice_en": [
+      "en-IN-NeerjaNeural",
+      "en-US-AriaNeural",
+      "en-GB-SoniaNeural"
+    ]
+  },
   "branding": {
     "logo_path": "branding/English_Made_Playful_animated.webp",
     "logo_opacity": 1.0,
@@ -318,6 +325,11 @@
         255,
         255,
         255
+      ],
+      "option_text": [
+        89,
+        57,
+        38
       ],
       "dots": [
         243,
@@ -803,7 +815,7 @@
         "why": "why"
       },
       "gain": 1.0,
-      "gap": 0.15,
+      "gap": 0.1,
       "effects_scale": 0.5,
       "music_duck": 0.45
     },
@@ -903,7 +915,7 @@
     ]
   },
   "interview": {
-    "sheet_url": "",
+    "sheet_url": "https://docs.google.com/spreadsheets/d/11NdbYyFY0GLyv3BpJdOZa0eZcp0cNu6JxtrcIdgI7-4/edit?gid=1825775310#gid=1825775310",
     "csv_fallback": "Input/Interview/interview.csv",
     "cache_file": "Testing/interview_sheet_cache.csv",
     "images_dir": "Input/Interview/Images",
@@ -937,7 +949,7 @@
     }
   },
   "paragraph": {
-    "sheet_url": "",
+    "sheet_url": "https://docs.google.com/spreadsheets/d/11NdbYyFY0GLyv3BpJdOZa0eZcp0cNu6JxtrcIdgI7-4/edit?gid=371315926#gid=371315926",
     "csv_fallback": "Input/Paragraph/paragraph.csv",
     "cache_file": "Testing/paragraph_sheet_cache.csv",
     "images_dir": "Input/Paragraph/Images",

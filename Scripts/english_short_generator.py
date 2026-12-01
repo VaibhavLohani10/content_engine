@@ -128,6 +128,7 @@ DEFAULT_CONFIG = {
         "cream": [255, 243, 196],
         "green": [20, 128, 74],
         "white": [255, 255, 255],
+        "option_text": [89, 57, 38],
         "dots": [243, 222, 154],
     },
     "fonts_dir": "fonts",
@@ -802,7 +803,7 @@ def make_base():
 
 def clean_option_text(value):
     text = str(value or "").strip()
-    return re.sub(r"^[A-Ca-c]\.?\s*", "", text, count=1)
+    return re.sub(r"^[A-Ca-c](?:[.)]\s*|\s+)", "", text, count=1)
 
 
 def build_question_scene(row, base):
@@ -853,7 +854,8 @@ def build_question_scene(row, base):
             word_font = get_font("fredoka", 600, P(size))
             if word_font.getlength(word) <= P(234):
                 break
-        cd.text((P(57), card_h / 2), word, font=word_font, fill=navy, anchor="lm")
+        cd.text((P(57), card_h / 2), word, font=word_font,
+                fill=COL.get("option_text", (89, 57, 38)), anchor="lm")
         anims.append(Anim(card, P(24), P(290) + i * P(76), delay=0.2 + 0.3 * i))
 
     # 3 - 2 - 1 counter
@@ -1245,7 +1247,7 @@ QUIZ_TTS_DEFAULTS = {
     "read_correct": True,
     "read_explanation": True,
     "read_example": False,
-    "gap": 0.2,
+    "gap": 0.02,
     "phrases": {
         "choose_answer": "Choose the correct answer!",
         "answer_is": "And the answer is...",
@@ -1349,7 +1351,8 @@ def _quiz_clip(settings, name):
     folder = str(settings.get("folder", ""))
     folder = folder if os.path.isabs(folder) else os.path.abspath(os.path.join(PROJECT_ROOT, folder))
     item = next((clip for clip in settings.get("clips", [])
-                 if isinstance(clip, dict) and clip.get("file") == name), None)
+                 if isinstance(clip, dict)
+                 and clip.get("_tts_phrase_key", clip.get("file")) == name), None)
     if not item:
         return None
     return load_voice_clip(folder, item.get("file"))
@@ -1369,20 +1372,19 @@ def _quiz_audio(path, settings):
 def prepare_quiz_voice(row):
     """Build ordered narration and extend both scenes to fit its generated speech."""
     global QUIZ_VOICE_PLAN, QUIZ_FOLLOW_DELAY
-    settings = voice_settings("english", QUIZ_VOICE_DEFAULTS)
+    settings = row.get("_voice_settings") or voice_settings("english", QUIZ_VOICE_DEFAULTS)
     q_len, a_len = CONFIG["video"]["durations"]
     parts = row.get("_tts_audio") or {}
-    paths = [value for value in parts.values() if isinstance(value, str)]
-    paths.extend(path for group in parts.values() if isinstance(group, list) for path in group if path)
-    if not settings.get("enabled", True) or not paths:
+    if not settings.get("enabled", True):
         QUIZ_VOICE_PLAN = None
         QUIZ_FOLLOW_DELAY = 1.2
         return
 
     gain = float(settings.get("gain", 1.0))
-    gap = float(CONFIG["english"].get("tts", {}).get("gap", 0.2))
+    gap = float(CONFIG["english"].get("tts", {}).get("gap", 0.08))
     clips = []
     t = 0.2
+    outro_start = None
     choose = _quiz_clip(settings, "choose_answer")
     if choose:
         clips.append((t, choose[0] * gain))
@@ -1427,6 +1429,7 @@ def prepare_quiz_voice(row):
     outro = _quiz_clip(settings, "outro")
     if outro:
         t += gap
+        outro_start = t
         clips.append((t, outro[0] * gain))
         t += outro[1]
     a_len = max(a_len, t - q_len + 0.5)
@@ -1434,22 +1437,38 @@ def prepare_quiz_voice(row):
 
     managed = {"choose_answer", "answer_is", "why", "outro"}
     extra_settings = dict(settings, clips=[item for item in settings.get("clips", [])
-                                           if not isinstance(item, dict) or item.get("file") not in managed])
+                                           if not isinstance(item, dict)
+                                           or item.get("_tts_phrase_key", item.get("file")) not in managed])
     extra = plan_voice(extra_settings, q_len, a_len)
     clips.extend(extra["clips"])
     plan = {"on": True, "clips": clips, "scale": float(settings.get("effects_scale", 0.5)),
             "duck": float(settings.get("music_duck", 0.45))}
     QUIZ_VOICE_PLAN = plan if clips else None
-    QUIZ_FOLLOW_DELAY = max(1.2, max((start + len(samples) / SAMPLE_RATE - q_len + 0.4
-                                     for start, samples in clips), default=1.2))
+    if outro_start is not None:
+        QUIZ_FOLLOW_DELAY = max(0.0, outro_start - q_len)
+    elif clips:
+        last_audio_end = max(start + len(samples) / SAMPLE_RATE for start, samples in clips)
+        QUIZ_FOLLOW_DELAY = max(0.0, last_audio_end - q_len)
+    else:
+        QUIZ_FOLLOW_DELAY = 1.2
 
 
 def attach_quiz_tts(row):
     if NO_TTS or tts_helper is None or not CONFIG.get("english", {}).get("voice", {}).get("enabled", True):
         return
-    opts = tts_helper.settings(CONFIG, "english")
+    opts = tts_helper.for_video(tts_helper.settings(CONFIG, "english"))
     if not opts.get("enabled", True):
         return
+    voice = voice_settings("english", QUIZ_VOICE_DEFAULTS)
+    phrases = {}
+    for clip in voice.get("clips", []):
+        if not isinstance(clip, dict) or not clip.get("file"):
+            continue
+        key = os.path.splitext(os.path.basename(str(clip["file"])))[0]
+        phrases[key] = opts.get("phrases", {}).get(key, key)
+    row["_voice_settings"] = tts_helper.apply_phrase_audio(
+        voice, tts_helper.synthesize_phrases(opts, phrases)
+    )
     parts = {}
     if row.get("question_audio"):
         parts["question"] = row["question_audio"]
@@ -1458,10 +1477,11 @@ def attach_quiz_tts(row):
         parts["question"] = tts_helper.speak(question, opts)
     if opts.get("read_options"):
         paths = []
-        for key in ("option_a", "option_b", "option_c"):
+        for letter, key in zip(("A", "B", "C"), ("option_a", "option_b", "option_c")):
             existing = row.get(key + "_audio")
             text = clean_option_text(row.get(key, ""))
-            paths.append(existing or (tts_helper.speak(text, opts) if text else None))
+            spoken_option = f"Option {letter}. {text}" if text else ""
+            paths.append(existing or (tts_helper.speak(spoken_option, opts) if spoken_option else None))
         parts["options"] = paths
     choice = correct_choice(row)[1]
     if row.get("correct_audio"):
@@ -1813,15 +1833,6 @@ def main():
     base_durations = list(config["video"]["durations"])
     base_countdown = float(config["countdown"]["start_at"])
     print(f"Styles loaded: {[s.get('name') for s in styles]} (mode: {mode})")
-    if tts_helper and not args.no_tts and config["english"].get("voice", {}).get("enabled", True):
-        opts = tts_helper.settings(config, "english")
-        voice = voice_settings("english", QUIZ_VOICE_DEFAULTS)
-        phrases = {clip["file"]: opts["phrases"].get(clip["file"], clip["file"])
-                   for clip in voice.get("clips", []) if isinstance(clip, dict) and clip.get("file")}
-        folder = voice.get("folder", QUIZ_VOICE_DEFAULTS["folder"])
-        folder = folder if os.path.isabs(folder) else os.path.abspath(os.path.join(PROJECT_ROOT, folder))
-        tts_helper.ensure_phrases(opts, folder, phrases)
-
     for i, row in enumerate(rows, 1):
         check_row(row, i)
 

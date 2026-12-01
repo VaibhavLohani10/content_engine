@@ -7,11 +7,18 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import numpy as np
+
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "Scripts")))
 
+import english_short_generator as quiz_generator
 from english_short_generator import normalize_google_sheet_csv_url, resolve_branding_asset, load_visible_brand_frame, find_music_files
 import hired_short_generator
 import interview_short_generator
+import Wrong_right_short_generator
+import idiom_short_generator
+import tts_helper
+import word_short_generator
 from sync_google_sheets import sync_target
 
 
@@ -53,13 +60,301 @@ class DataSourceTests(unittest.TestCase):
         self.assertEqual(wr_row["correct_audio"], "recorded_answer.mp3")
 
     def test_hired_tts_generates_configured_voice_phrases(self):
-        with patch.object(hired_short_generator.tts_helper, "ensure_phrases") as ensure_phrases:
-            hired_short_generator.ensure_tts_phrases({}, hired_short_generator.HR_DEFAULTS)
+        settings = {"voice_en": "voice-en-a"}
+        with patch.object(hired_short_generator, "find_voice_file", return_value="existing-phrase.mp3"), \
+                patch.object(hired_short_generator.tts_helper, "speak",
+                             side_effect=["clip-a.mp3", "clip-b.mp3", "clip-c.mp3", "clip-d.mp3", "clip-e.mp3"]):
+            voice = hired_short_generator.tts_voice_for_video(
+                {}, hired_short_generator.HR_DEFAULTS, settings
+            )
 
-        phrases = ensure_phrases.call_args.args[2]
-        self.assertEqual(phrases["interviewer_asks"], "The interviewer asks...")
-        self.assertEqual(phrases["who_gets_the_job"], "Who gets the job? Comment A or B!")
-        self.assertEqual(phrases["outro"], "Follow for more interview tips!")
+        self.assertEqual(len(voice["clips"]), 5)
+        self.assertEqual(voice["clips"][0]["file"], "clip-a.mp3")
+        self.assertEqual(voice["clips"][-1]["file"], "clip-e.mp3")
+
+    def test_hired_tts_reads_csv_content_and_schedules_narration_without_overlap(self):
+        settings = {"enabled": True, "voice_en": "voice-en-a"}
+        hired_conf = hired_short_generator.copy.deepcopy(hired_short_generator.HR_DEFAULTS)
+        row = {
+            "question": "Why should we hire you?",
+            "answer_a": "I work hard.",
+            "answer_b": "I improved sales by 30%.",
+            "winner": "B",
+            "reason": "B gives a measurable result.",
+            "weak_point": "A does not show evidence.",
+        }
+        spoken = []
+        countdown_digits = [3, 2, 1]
+
+        def fake_speak(text, _settings):
+            spoken.append(text)
+            return f"tts-{len(spoken)}.mp3"
+
+        with patch.dict(hired_short_generator.eg.CONFIG, {"countdown": {"digits": countdown_digits}}), \
+                patch.object(hired_short_generator.tts_helper, "speak", side_effect=fake_speak), \
+                patch.object(hired_short_generator, "decode_audio",
+                             return_value=np.zeros(hired_short_generator.eg.SAMPLE_RATE)):
+            voice = hired_short_generator.tts_voice_for_video({}, hired_conf, settings, row=row)
+
+        self.assertIn(row["question"], spoken)
+        self.assertIn("Candidate A says: " + row["answer_a"], spoken)
+        self.assertIn("Candidate B says: " + row["answer_b"], spoken)
+        self.assertIn(row["reason"], spoken)
+        self.assertIn("Avoid this: " + row["weak_point"], spoken)
+        self.assertEqual(len(voice["clips"]), 11)
+
+        for scene in ("question", "verdict"):
+            clips = sorted((clip for clip in voice["clips"] if clip["scene"] == scene),
+                           key=lambda clip: clip["at"])
+            self.assertTrue(all(left["at"] + 1 <= right["at"]
+                                for left, right in zip(clips, clips[1:])))
+        self.assertGreater(
+            hired_conf["_timings"]["verdict"]["follow"],
+            hired_conf["_timings"]["verdict"]["why"],
+        )
+        self.assertGreaterEqual(
+            hired_conf["durations"][0],
+            hired_conf["countdown_start"] + len(countdown_digits),
+        )
+
+    def test_wrong_right_why_cue_uses_configured_short_gap(self):
+        conf = {
+            "durations": [5.5, 8.0],
+            "countdown_start": 2.0,
+            "voice": {
+                "enabled": True,
+                "folder": "",
+                "files": {
+                    "dont_say_this": None,
+                    "can_you_fix_it": None,
+                    "instead_say_this": None,
+                    "why": "why.mp3",
+                },
+                "gap": 0.1,
+            },
+        }
+        row = {
+            "correct_audio": "answer.mp3",
+            "explanation": "A reason.",
+        }
+        with patch.dict(Wrong_right_short_generator.eg.CONFIG, {"countdown": {"digits": [3, 2, 1]}}), \
+                patch.object(Wrong_right_short_generator, "find_voice_file",
+                          side_effect=lambda _folder, name: name), \
+                patch.object(Wrong_right_short_generator, "decode_audio",
+                             return_value=np.zeros(Wrong_right_short_generator.eg.SAMPLE_RATE)):
+            Wrong_right_short_generator.plan_row(row, conf)
+
+        answer_start, why_start = [clip[0] for clip in Wrong_right_short_generator.PLAN["clips"]]
+        self.assertAlmostEqual(why_start - (answer_start + 1.0), 0.1)
+
+    def test_interview_tts_replaces_fixed_phrase_files_per_video(self):
+        settings = {"voice_en": "voice-en-a"}
+        voice_config = {"voice": {"folder": "voice", "files": {"dont_say_this": "recorded_phrase.mp3"}}}
+        with patch.object(interview_short_generator.tts_helper, "speak", return_value="video-phrase.mp3"):
+            voice = interview_short_generator.tts_voice_for_video(voice_config, settings)
+
+        self.assertEqual(voice["files"]["dont_say_this"], "video-phrase.mp3")
+
+    def test_tts_phrases_use_video_voice_and_replace_fixed_clip(self):
+        settings = {"voice_en": "voice-en-a"}
+        voice = {"clips": [{"file": "Audio/Voice/Quiz/choose_answer.mp3"}]}
+        with patch.object(tts_helper, "speak", return_value="Audio/TTS/choose_answer.mp3") as speak:
+            paths = tts_helper.synthesize_phrases(settings, {"choose_answer": "Choose the answer!"})
+            selected = tts_helper.apply_phrase_audio(voice, paths)
+
+        speak.assert_called_once_with("Choose the answer!", settings)
+        self.assertEqual(selected["clips"][0]["file"], "Audio/TTS/choose_answer.mp3")
+        self.assertEqual(selected["clips"][0]["_tts_phrase_key"], "choose_answer")
+        self.assertEqual(voice["clips"][0]["file"], "Audio/Voice/Quiz/choose_answer.mp3")
+
+    def test_wrong_right_phrases_use_per_video_audio_paths(self):
+        opts = {
+            "enabled": True,
+            "phrases": {"dont_say_this": "Don't say this!"},
+            "read_wrong": False,
+            "read_correct": False,
+            "read_explanation": False,
+            "read_example": False,
+        }
+        conf = {"voice": {"enabled": True, "files": {"dont_say_this": "recorded_clip"}}}
+        with patch.object(Wrong_right_short_generator.tts_helper, "settings", return_value=opts), \
+                patch.object(Wrong_right_short_generator.tts_helper, "for_video", return_value=opts), \
+                patch.object(Wrong_right_short_generator.tts_helper, "synthesize_phrases",
+                             return_value={"dont_say_this": "Audio/TTS/row-voice.mp3"}):
+            Wrong_right_short_generator.attach_tts({}, conf)
+
+        self.assertEqual(conf["voice"]["files"]["dont_say_this"], "Audio/TTS/row-voice.mp3")
+
+    def test_quiz_uses_shorter_tts_gaps_and_shows_follow_block_during_outro(self):
+        config = {
+            "video": {"durations": [2.0, 2.0]},
+            "countdown": {"digits": [3], "start_at": 0.5},
+            "english": {"tts": {"gap": 0.08}},
+        }
+        settings = {
+            "enabled": True,
+            "gain": 1.0,
+            "effects_scale": 0.5,
+            "music_duck": 0.45,
+            "clips": [],
+        }
+        audio = (np.zeros(4410), 0.1)
+        row = {"_voice_settings": settings, "_tts_audio": {"question": "question.mp3"}}
+        with patch.object(quiz_generator, "CONFIG", config), \
+                patch.object(quiz_generator, "_quiz_clip", return_value=audio) as cue_clip, \
+                patch.object(quiz_generator, "_quiz_audio", return_value=audio), \
+                patch.object(quiz_generator, "plan_voice", return_value={"clips": []}):
+            quiz_generator.prepare_quiz_voice(row)
+
+        choose_start = quiz_generator.QUIZ_VOICE_PLAN["clips"][0][0]
+        question_start = quiz_generator.QUIZ_VOICE_PLAN["clips"][1][0]
+        outro_start = quiz_generator.QUIZ_VOICE_PLAN["clips"][-1][0]
+        self.assertAlmostEqual(question_start - choose_start - audio[1], 0.08)
+        self.assertEqual(cue_clip.call_args_list[-1].args[1], "outro")
+        self.assertAlmostEqual(quiz_generator.QUIZ_FOLLOW_DELAY, outro_start - config["video"]["durations"][0])
+        self.assertGreater(config["video"]["durations"][1] - 1 / 30,
+                           quiz_generator.QUIZ_FOLLOW_DELAY + 0.15)
+
+    def test_quiz_tts_says_option_letters(self):
+        config = {
+            "english": {
+                "voice": {"enabled": True, "clips": []},
+                "tts": {"enabled": True, "read_options": True},
+            },
+        }
+        settings = {
+            "enabled": True,
+            "voice_en": "en-IN-NeerjaNeural",
+            "phrases": {},
+            "read_options": True,
+            "read_question": False,
+            "read_correct": False,
+            "read_explanation": False,
+            "read_example": False,
+        }
+        row = {
+            "option_a": "apple",
+            "option_b": "banana",
+            "option_c": "cherry",
+            "correct_option": "A",
+            "question_audio": "",
+            "option_a_audio": "",
+            "option_b_audio": "",
+            "option_c_audio": "",
+            "correct_audio": "",
+            "explanation_audio": "",
+            "example_audio": "",
+        }
+        with patch.object(quiz_generator, "CONFIG", config), \
+                patch.object(quiz_generator.tts_helper, "settings", return_value=settings), \
+                patch.object(quiz_generator.tts_helper, "for_video", return_value=settings), \
+                patch.object(quiz_generator.tts_helper, "synthesize_phrases", return_value={}), \
+                patch.object(quiz_generator.tts_helper, "speak", return_value="option.mp3") as speak:
+            quiz_generator.attach_quiz_tts(row)
+
+        self.assertEqual(
+            [call.args[0] for call in speak.call_args_list],
+            ["Option A. apple", "Option B. banana", "Option C. cherry"],
+        )
+
+    def test_quiz_option_words_are_brown_and_letters_remain_blue(self):
+        project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        config = quiz_generator.apply_script_overrides(
+            quiz_generator.load_config(os.path.join(project_root, "config.json")),
+            "english",
+        )
+        with patch.object(quiz_generator, "CONFIG", {}), \
+                patch.object(quiz_generator, "COL", {}), \
+                patch.object(quiz_generator, "W", 1080), \
+                patch.object(quiz_generator, "H", 1920), \
+                patch.object(quiz_generator, "S", 3.0), \
+                patch.object(quiz_generator, "FONT_DIRS", [os.path.join(project_root, "fonts")]):
+            quiz_generator.configure(config)
+            scene = quiz_generator.build_question_scene(
+                {
+                    "question": "Choose the fruit.",
+                    "option_a": "apple",
+                    "option_b": "banana",
+                    "option_c": "cherry",
+                },
+                quiz_generator.make_base(),
+            )
+
+        card = next(
+            anim.sprite for anim in scene.anims
+            if isinstance(anim, quiz_generator.Anim)
+            and anim.sprite.size == (quiz_generator.P(312), quiz_generator.P(62))
+        )
+        option_brown = tuple(config["colors"]["option_text"]) + (255,)
+        option_navy = tuple(config["colors"]["navy"]) + (255,)
+        pixels = card.load()
+        self.assertTrue(any(
+            pixels[x, y] == option_brown
+            for x in range(card.width)
+            for y in range(card.height)
+        ))
+        self.assertTrue(any(
+            pixels[x, y] == option_navy
+            for x in range(quiz_generator.P(18), quiz_generator.P(50))
+            for y in range(quiz_generator.P(12), quiz_generator.P(50))
+        ))
+
+    def test_word_tts_uses_shorter_pause_between_meaning_languages(self):
+        config = {"word": dict(word_short_generator.WORD_DEFAULTS)}
+        row = {
+            "meaning": "first meaning",
+            "meaning_hi": "दूसरा अर्थ",
+            "example": "",
+            "example_hi": "",
+            "_tts_parts": [
+                {"scene": "meaning", "path": "meaning-en.mp3"},
+                {"scene": "meaning", "path": "meaning-hi.mp3"},
+            ],
+            "_voice_settings": {"clips": []},
+        }
+        with patch.object(word_short_generator.eg, "CONFIG", config), \
+                patch.object(word_short_generator.tts_helper, "settings", return_value={"gap": 0.1}), \
+                patch.object(word_short_generator.eg, "decode_voice_file", return_value=np.zeros(4410)):
+            word_short_generator.prepare_word_tts_timing(row)
+
+        first, second = row["_tts_layout"]
+        self.assertAlmostEqual(second["at"] - first["at"] - 0.1, 0.1)
+
+    def test_idiom_follow_block_starts_shortly_after_narration(self):
+        config = {
+            "idiom": dict(idiom_short_generator.IDIOM_DEFAULTS),
+            "countdown": {"digits": [3, 2, 1]},
+        }
+        row = {
+            "_tts_parts": [{"scene": "answer", "path": "meaning.mp3", "kind": "read_meaning"}],
+            "_voice_settings": {"clips": []},
+        }
+        with patch.object(idiom_short_generator.eg, "CONFIG", config), \
+                patch.object(idiom_short_generator.tts_helper, "settings", return_value={"gap": 0.2}), \
+                patch.object(idiom_short_generator.eg, "decode_voice_file", return_value=np.zeros(88200)), \
+                patch.object(idiom_short_generator, "IDIOM_FOLLOW_DELAY", 2.3):
+            idiom_short_generator.prepare_idiom_tts_timing(row)
+            follow_delay = idiom_short_generator.IDIOM_FOLLOW_DELAY
+
+        self.assertAlmostEqual(follow_delay, 2.5)
+
+    def test_tts_selects_one_random_voice_for_a_video(self):
+        settings = {
+            "voice_en": ["en-IN-NeerjaNeural", "en-US-AriaNeural", "en-GB-SoniaNeural"],
+            "voice_hi": "hi-IN-SwaraNeural",
+        }
+        with patch.object(
+            tts_helper.random, "choice",
+            side_effect=["en-US-AriaNeural", "en-GB-SoniaNeural"],
+        ) as choose:
+            first_video = tts_helper.for_video(settings)
+            second_video = tts_helper.for_video(settings)
+
+        self.assertEqual(first_video["voice_en"], "en-US-AriaNeural")
+        self.assertEqual(second_video["voice_en"], "en-GB-SoniaNeural")
+        self.assertEqual(first_video["voice_hi"], "hi-IN-SwaraNeural")
+        self.assertEqual(settings["voice_en"], ["en-IN-NeerjaNeural", "en-US-AriaNeural", "en-GB-SoniaNeural"])
+        self.assertEqual(choose.call_count, 2)
 
     def test_run_all_forwards_tts_to_supported_generators(self):
         project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -79,6 +374,42 @@ class DataSourceTests(unittest.TestCase):
                     runner.main()
                 self.assertEqual(calls[-1][0], script_name)
                 self.assertIn("--tts", calls[-1])
+
+    def test_run_all_skips_diwali_render_and_sync(self):
+        project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        runner_path = os.path.join(project_root, "Scripts", "run_all.py")
+        spec = importlib.util.spec_from_file_location("content_run_all_without_diwali_test", runner_path)
+        runner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runner)
+
+        calls = []
+        with patch.object(runner, "run_script", side_effect=lambda *args: calls.append(args)), \
+                patch("sys.argv", ["run_all.py", "all"]):
+            runner.main()
+
+        self.assertEqual(calls[0], ("sync_google_sheets.py", "--type", "all", "--exclude-diwali"))
+        generated_scripts = [call[0] for call in calls[1:]]
+        self.assertNotIn("diwali/diwali_short_generator.py", generated_scripts)
+        self.assertEqual(len(generated_scripts), 7)
+
+    def test_sync_all_can_skip_diwali_without_disabling_standalone_sync(self):
+        project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        sync_path = os.path.join(project_root, "Scripts", "sync_google_sheets.py")
+        spec = importlib.util.spec_from_file_location("content_sync_without_diwali_test", sync_path)
+        sync = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sync)
+
+        targets = []
+        with patch.object(sync, "sync_target", side_effect=lambda *args: targets.append(args)), \
+                patch("sys.argv", ["sync_google_sheets.py", "--type", "all", "--exclude-diwali"]):
+            sync.main()
+        self.assertNotIn("diwali", [target[0] for target in targets])
+
+        targets.clear()
+        with patch.object(sync, "sync_target", side_effect=lambda *args: targets.append(args)), \
+                patch("sys.argv", ["sync_google_sheets.py", "--type", "diwali"]):
+            sync.main()
+        self.assertEqual([target[0] for target in targets], ["diwali"])
 
     def test_missing_sheet_url_preserves_existing_fallback_csv(self):
         with tempfile.TemporaryDirectory() as temp_dir:

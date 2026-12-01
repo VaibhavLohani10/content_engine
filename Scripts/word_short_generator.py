@@ -131,7 +131,7 @@ WORD_DEFAULTS = {
         "read_word": True,
         "read_meaning": True,
         "read_example": True,
-        "gap": 0.2,
+        "gap": 0.1,
         "phrases": {
             "word_of_the_day": "Word of the day!",
             "do_you_know": "Do you know the meaning?",
@@ -816,6 +816,7 @@ def build_scenes(row, base):
     TIMELINE.update({
         "pops": [], "dings": [], "chimes": [], "countdown": (0, 0),
         "durations": durations, "starts": starts, "tts_parts": row.get("_tts_layout", []),
+        "voice_settings": row.get("_voice_settings"),
     })
     return [
         build_word_scene(row, base, durations, starts, TIMELINE),
@@ -830,7 +831,7 @@ def build_scenes(row, base):
 def plan_word_voice(durations, starts):
     """Voice plan for the three scenes. Every clip's time is turned into an absolute time in the
     video (scene start + at, or scene end - at for negative values), then the engine plans them."""
-    settings = eg.voice_settings("word", WORD_VOICE_DEFAULTS)
+    settings = TIMELINE.get("voice_settings") or eg.voice_settings("word", WORD_VOICE_DEFAULTS)
     scenes = {name: (st, ln) for name, st, ln in zip(("word", "meaning", "example"), starts, durations)}
     clips = []
     for c in settings.get("clips", []):
@@ -840,7 +841,8 @@ def plan_word_voice(durations, starts):
         item = {"file": c.get("file"), "scene": "question"}
         scene = str(c.get("scene", "word")).lower()
         has_narration = any(part.get("scene") == scene for part in TIMELINE.get("tts_parts", []))
-        if has_narration and scene in ("meaning", "example") and "end_at" in c and c.get("file") != "outro":
+        if (has_narration and scene in ("meaning", "example") and "end_at" in c
+                and c.get("_tts_phrase_key", c.get("file")) != "outro"):
             item["at"] = st + 0.15
         elif "end_at" in c:
             e = float(c["end_at"])
@@ -858,9 +860,19 @@ def plan_word_voice(durations, starts):
 def attach_word_tts(row):
     if NO_TTS or tts_helper is None or not cfg().get("voice", {}).get("enabled", True):
         return
-    opts = tts_helper.settings(eg.CONFIG, "word")
+    opts = tts_helper.for_video(tts_helper.settings(eg.CONFIG, "word"))
     if not opts.get("enabled", True):
         return
+    voice = eg.voice_settings("word", WORD_VOICE_DEFAULTS)
+    phrases = {}
+    for clip in voice.get("clips", []):
+        if not isinstance(clip, dict) or not clip.get("file"):
+            continue
+        key = os.path.splitext(os.path.basename(str(clip["file"])))[0]
+        phrases[key] = opts.get("phrases", {}).get(key, key)
+    row["_voice_settings"] = tts_helper.apply_phrase_audio(
+        voice, tts_helper.synthesize_phrases(opts, phrases)
+    )
     parts = []
     for scene, values, flag in (
         ("word", [row.get("word", "")], "read_word"),
@@ -888,7 +900,7 @@ def prepare_word_tts_timing(row):
         row["_tts_layout"] = []
         return
     layout, scene_ends = [], dict(zip(("word", "meaning", "example"), durations))
-    settings = eg.voice_settings("word", WORD_VOICE_DEFAULTS)
+    settings = row.get("_voice_settings") or eg.voice_settings("word", WORD_VOICE_DEFAULTS)
     folder = str(settings.get("folder", ""))
     folder = folder if os.path.isabs(folder) else os.path.abspath(os.path.join(PROJECT_ROOT, folder))
     gap = float(tts_helper.settings(eg.CONFIG, "word").get("gap", 0.2)) if tts_helper else 0.2
@@ -900,7 +912,7 @@ def prepare_word_tts_timing(row):
         for clip in settings.get("clips", []):
             if not isinstance(clip, dict) or str(clip.get("scene", "word")).lower() != scene:
                 continue
-            if clip.get("file") == "outro":
+            if clip.get("_tts_phrase_key", clip.get("file")) == "outro":
                 continue
             audio = eg.load_voice_clip(folder, clip.get("file"))
             if not audio:
@@ -931,7 +943,8 @@ def prepare_word_tts_timing(row):
     if any(p["scene"] == "example" for p in layout):
         speech_end = scene_ends["example"] - 0.35
         outro = next((c for c in settings.get("clips", [])
-                      if isinstance(c, dict) and c.get("file") == "outro"), None)
+                      if isinstance(c, dict)
+                      and c.get("_tts_phrase_key", c.get("file")) == "outro"), None)
         if outro:
             audio = eg.load_voice_clip(folder, outro.get("file"))
             if audio:
@@ -1059,15 +1072,6 @@ def main():
     base_cache, last = {}, None
     base_countdown = float(config["word"]["countdown_start"])
     print(f"Styles loaded: {[s.get('name') for s in styles]} (mode: {mode})")
-    if tts_helper and not NO_TTS and config["word"].get("voice", {}).get("enabled", True):
-        opts = tts_helper.settings(eg.CONFIG, "word")
-        voice = eg.voice_settings("word", WORD_VOICE_DEFAULTS)
-        phrases = {clip["file"]: opts["phrases"].get(clip["file"], clip["file"])
-                   for clip in voice.get("clips", []) if isinstance(clip, dict) and clip.get("file")}
-        folder = voice.get("folder", WORD_VOICE_DEFAULTS["folder"])
-        folder = folder if os.path.isabs(folder) else os.path.abspath(os.path.join(PROJECT_ROOT, folder))
-        tts_helper.ensure_phrases(opts, folder, phrases)
-
     def apply_style(row):
         """Pick this row's style, switch the colours/branding to it and return its background."""
         nonlocal last

@@ -209,13 +209,13 @@ def build_meaning_scene(row, base):
     meaning = row["meaning"].strip()
     example = auto_highlight(row["example"].strip(), idiom)
     origin = row.get("origin", "").strip()
-    origin_text = conf["origin_prefix"] + origin if origin else ""
+    origin_label = conf["origin_prefix"].strip().rstrip("?:!").upper()
     ex_words = eg.parse_marks(example)
 
     # shrink all three blocks together until the stack fits above the follow line
     for step in range(0, 9):
         scale = 1.0 - 0.05 * step
-        m_size, e_size, o_size = round(28 * scale), round(26 * scale), round(19 * scale)
+        m_size, e_size, o_size = round(28 * scale), round(26 * scale), round(18 * scale)
         m_font = eg.get_font("fredoka", 600, P(m_size))
         m_lines = eg.wrap_plain(meaning, m_font, P(272))
         m_lh = P(m_size * 1.25)
@@ -227,9 +227,9 @@ def build_meaning_scene(row, base):
         e_h = P(3 + 22) + P(22) + P(10) + len(e_lines) * e_lh + P(24 + 3)
 
         o_font = eg.get_font("fredoka", 500, P(o_size))
-        o_lines = eg.wrap_plain(origin_text, o_font, P(312)) if origin_text else []
+        o_lines = eg.wrap_plain(origin, o_font, P(280)) if origin else []
         o_lh = P(o_size * 1.3)
-        o_h = len(o_lines) * o_lh
+        o_h = P(12 + 18 + 6 + 12) + len(o_lines) * o_lh if o_lines else 0
 
         total = m_h + P(16) + e_h + ((P(14) + o_h) if o_lines else 0)
         if total <= P(506 - 120):
@@ -265,13 +265,16 @@ def build_meaning_scene(row, base):
         anims.append(logo)
 
     if o_lines:
-        origin_sprite = eg.Image.new("RGBA", (P(312), o_h), (0, 0, 0, 0))
+        origin_sprite = eg.rounded_sprite(P(312), o_h, P(18), COL["navy"], COL["yellow"], P(2))
         od = eg.ImageDraw.Draw(origin_sprite)
+        origin_label_font = eg.get_font("poppins", 800, P(12))
+        od.text((P(16), P(12)), origin_label, font=origin_label_font, fill=COL["yellow"], anchor="lm")
+        text_y = P(12 + 18 + 6)
         for i, line in enumerate(o_lines):
-            od.text((P(4), (i + 0.5) * o_lh), line, font=o_font, fill=COL["navy"], anchor="lm")
-        anims.append(eg.Anim(origin_sprite, P(24), ey + e_h + P(14), delay=1.5))
+            od.text((P(16), text_y + (i + 0.5) * o_lh), line, font=o_font, fill=COL["white"], anchor="lm")
+        anims.append(eg.Anim(origin_sprite, P(24), ey + e_h + P(14), delay=1.0))
 
-    follow_delay = max(2.3, IDIOM_FOLLOW_DELAY)
+    follow_delay = max(1.6, IDIOM_FOLLOW_DELAY)
     follow, icons = eg.build_social_follow_block(eg.CONFIG.get("branding", {}), origin=(P(24), P(510)), delay=follow_delay)
     anims.append(eg.Anim(follow, P(24), P(510), delay=follow_delay))
     if icons:
@@ -288,21 +291,23 @@ def build_scenes(row, base):
 IDIOM_TTS_LAYOUT = []
 IDIOM_FOLLOW_DELAY = 2.3
 IDIOM_DYNAMIC_CUE_TIMES = {}
+IDIOM_VOICE_SETTINGS = None
 
 
 def plan_idiom_voice(q_len, a_len):
-    settings = eg.voice_settings("idiom", IDIOM_VOICE_DEFAULTS)
+    settings = IDIOM_VOICE_SETTINGS or eg.voice_settings("idiom", IDIOM_VOICE_DEFAULTS)
     clips = []
     for clip in settings.get("clips", []):
         if not isinstance(clip, dict):
             continue
         item = dict(clip)
-        if clip.get("file") == "for_example" and any(part.get("kind") == "read_example"
-                                                       for part in IDIOM_TTS_LAYOUT):
+        phrase_key = clip.get("_tts_phrase_key", clip.get("file"))
+        if phrase_key == "for_example" and any(part.get("kind") == "read_example"
+                                                for part in IDIOM_TTS_LAYOUT):
             item.pop("end_at", None)
             item["at"] = IDIOM_DYNAMIC_CUE_TIMES.get("for_example", 0.45)
         elif any(part["scene"] == str(clip.get("scene", "question")).lower()
-               for part in IDIOM_TTS_LAYOUT) and "end_at" in item and item.get("file") != "outro":
+               for part in IDIOM_TTS_LAYOUT) and "end_at" in item and phrase_key != "outro":
             item.pop("end_at")
             item["at"] = 0.15
         clips.append(item)
@@ -314,9 +319,19 @@ def plan_idiom_voice(q_len, a_len):
 def attach_idiom_tts(row):
     if NO_TTS or tts_helper is None or not cfg_idiom().get("voice", {}).get("enabled", True):
         return
-    opts = tts_helper.settings(eg.CONFIG, "idiom")
+    opts = tts_helper.for_video(tts_helper.settings(eg.CONFIG, "idiom"))
     if not opts.get("enabled", True):
         return
+    voice = eg.voice_settings("idiom", IDIOM_VOICE_DEFAULTS)
+    phrases = {}
+    for clip in voice.get("clips", []):
+        if not isinstance(clip, dict) or not clip.get("file"):
+            continue
+        key = os.path.splitext(os.path.basename(str(clip["file"])))[0]
+        phrases[key] = opts.get("phrases", {}).get(key, key)
+    row["_voice_settings"] = tts_helper.apply_phrase_audio(
+        voice, tts_helper.synthesize_phrases(opts, phrases)
+    )
     parts = []
     for scene, values, flag in (
         ("question", [row.get("idiom", "")], "read_idiom"),
@@ -334,16 +349,17 @@ def attach_idiom_tts(row):
 
 
 def prepare_idiom_tts_timing(row):
-    global IDIOM_TTS_LAYOUT, IDIOM_FOLLOW_DELAY, IDIOM_DYNAMIC_CUE_TIMES
+    global IDIOM_TTS_LAYOUT, IDIOM_FOLLOW_DELAY, IDIOM_DYNAMIC_CUE_TIMES, IDIOM_VOICE_SETTINGS
+    IDIOM_VOICE_SETTINGS = row.get("_voice_settings") or eg.voice_settings("idiom", IDIOM_VOICE_DEFAULTS)
     parts = row.get("_tts_parts") or []
     if not parts:
         IDIOM_TTS_LAYOUT = []
-        IDIOM_FOLLOW_DELAY = 2.3
+        IDIOM_FOLLOW_DELAY = 1.6
         IDIOM_DYNAMIC_CUE_TIMES = {}
         return
     conf = cfg_idiom()
     q_len, a_len = conf["durations"]
-    settings = eg.voice_settings("idiom", IDIOM_VOICE_DEFAULTS)
+    settings = IDIOM_VOICE_SETTINGS
     folder = str(settings.get("folder", ""))
     folder = folder if os.path.isabs(folder) else os.path.abspath(os.path.join(PROJECT_ROOT, folder))
     opts = tts_helper.settings(eg.CONFIG, "idiom") if tts_helper else {}
@@ -352,7 +368,8 @@ def prepare_idiom_tts_timing(row):
     scene_parts = {scene: [p for p in parts if p["scene"] == scene] for scene in ("question", "answer")}
     q_at = 0.2
     for clip in settings.get("clips", []):
-        if not isinstance(clip, dict) or str(clip.get("scene", "question")).lower() != "question" or clip.get("file") == "outro":
+        if (not isinstance(clip, dict) or str(clip.get("scene", "question")).lower() != "question"
+                or clip.get("_tts_phrase_key", clip.get("file")) == "outro"):
             continue
         audio = eg.load_voice_clip(folder, clip.get("file"))
         if not audio:
@@ -370,13 +387,14 @@ def prepare_idiom_tts_timing(row):
     cue_ends = {}
     cue_lengths = {}
     for clip in settings.get("clips", []):
-        if not isinstance(clip, dict) or str(clip.get("scene", "question")).lower() != "answer" or clip.get("file") == "outro":
+        if (not isinstance(clip, dict) or str(clip.get("scene", "question")).lower() != "answer"
+                or clip.get("_tts_phrase_key", clip.get("file")) == "outro"):
             continue
         audio = eg.load_voice_clip(folder, clip.get("file"))
         if not audio:
             continue
         _, seconds = audio
-        name = os.path.splitext(str(clip.get("file", "")))[0]
+        name = os.path.splitext(str(clip.get("_tts_phrase_key", clip.get("file", ""))))[0]
         cue_ends[name] = max(cue_ends.get(name, 0.0), float(clip.get("at", 0.15)) + seconds)
         cue_lengths[name] = seconds
     answer_at = max(answer_at, cue_ends.get("it_means", 0.15) + gap)
@@ -385,7 +403,8 @@ def prepare_idiom_tts_timing(row):
         if part["kind"] == "read_example":
             cue_at = max(answer_at, float(next(
                 (clip.get("at", 0.45) for clip in settings.get("clips", [])
-                 if isinstance(clip, dict) and clip.get("file") == "for_example"), 0.45)))
+                 if isinstance(clip, dict)
+                 and clip.get("_tts_phrase_key", clip.get("file")) == "for_example"), 0.45)))
             IDIOM_DYNAMIC_CUE_TIMES["for_example"] = cue_at
             answer_at = cue_at + cue_lengths.get("for_example", 0.0) + gap
         data = eg.decode_voice_file(part["path"])
@@ -400,9 +419,10 @@ def prepare_idiom_tts_timing(row):
         q_len = max(q_len, conf["countdown_start"] + digits + 0.5)
     if scene_parts["answer"]:
         speech_end = answer_at - gap
-        IDIOM_FOLLOW_DELAY = max(2.3, speech_end + 0.4)
+        IDIOM_FOLLOW_DELAY = max(1.6, speech_end + 0.15)
         outro = next((clip for clip in settings.get("clips", [])
-                      if isinstance(clip, dict) and clip.get("file") == "outro"), None)
+                      if isinstance(clip, dict)
+                      and clip.get("_tts_phrase_key", clip.get("file")) == "outro"), None)
         outro_seconds = 0.0
         if outro:
             audio = eg.load_voice_clip(folder, outro.get("file"))
@@ -555,15 +575,6 @@ def main():
     print(f"Styles loaded: {[s.get('name') for s in styles]} (mode: {mode})")
     base_durations = list(config["idiom"]["durations"])
     base_countdown = float(config["idiom"]["countdown_start"])
-    if tts_helper and not NO_TTS and config["idiom"].get("voice", {}).get("enabled", True):
-        opts = tts_helper.settings(eg.CONFIG, "idiom")
-        voice = eg.voice_settings("idiom", IDIOM_VOICE_DEFAULTS)
-        phrases = {clip["file"]: opts["phrases"].get(clip["file"], clip["file"])
-                   for clip in voice.get("clips", []) if isinstance(clip, dict) and clip.get("file")}
-        folder = voice.get("folder", IDIOM_VOICE_DEFAULTS["folder"])
-        folder = folder if os.path.isabs(folder) else os.path.abspath(os.path.join(PROJECT_ROOT, folder))
-        tts_helper.ensure_phrases(opts, folder, phrases)
-
     for i, row in enumerate(rows, 1):
         check_row(row, i)
         row_has_origin["value"] = bool(row.get("origin", "").strip())

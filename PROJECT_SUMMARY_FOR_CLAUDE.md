@@ -89,6 +89,7 @@ The sheet synchronization utility:
 - Converts normal Google Sheets edit URLs to CSV export URLs.
 - Replaces each configured local fallback CSV.
 - Supports `quiz`, `word`, `idiom`, `diwali`, `wrongright`, `interview`, `paragraph`, `hired`, or `all`.
+- `run_all.py all` skips Diwali sync and rendering; run `run_all.py diwali` to generate it separately.
 - Uses public/viewer-accessible sheet URLs; private sheets require sharing or a different authenticated implementation.
 
 ## Configuration Areas
@@ -106,13 +107,18 @@ The main `config.json` sections are:
 - `word`: word sheet, fallback CSV, labels, timing, colors, and voice settings
 - `idiom`: idiom sheet, labels, timing, and voice settings
 - `diwali`: theme colors, decor, fireworks, diyas, string lights, music/sound toggles
-- `wrongright`: sheet/fallback, labels, duration, colors, fixed voice files, and styles
+- `wrongright`: sheet/fallback, labels, duration, colors, configurable voice gaps, and styles
 - `interview`: sheet/fallback, labels, durations, voice clips, images, and styles
 - `paragraph`: sheet/fallback, read-aloud timing, voice, images, and styles; supports `--tts`
-- `hired`: sheet/fallback, candidate comparison, voice clips, and styles; supports `--tts`
+- `hired`: sheet/fallback, candidate comparison, voice clips, and styles; `--tts` narrates the
+  question, both answers, verdict reason, and optional weak point, with clips scheduled sequentially
 
 Interview, Paragraph, and Hired generation support Edge TTS through `run_all.py --tts`; install it
-with `python -m pip install edge-tts` if it is not already available.
+with `python -m pip install edge-tts` if it is not already available. To randomly select one English
+voice per video across TTS-enabled generators, set `tts.voice_en` in `config.json` to a list of Edge
+TTS voice IDs, for example `["en-IN-NeerjaNeural", "en-US-AriaNeural", "en-GB-SoniaNeural"]`.
+Fixed narration cues are synthesized from the same per-video voice selection, rather than reusing a
+shared audio file from a previous run. Row-specific recordings supplied in the data remain in use.
 
 Visual styles and themes may be overridden within a content-specific section, while the top-level style list is shared as a default.
 
@@ -122,7 +128,7 @@ Visual styles and themes may be overridden within a content-specific section, wh
 - [fonts/](/D:/english_shorts_python_starter/fonts): Baloo 2, Bebas Neue, Fredoka, Poppins
 - [Audio/General/](/D:/english_shorts_python_starter/Audio/General): shared background music
 - [Audio/Diwali/](/D:/english_shorts_python_starter/Audio/Diwali): Diwali music
-- [Audio/Voice/](/D:/english_shorts_python_starter/Audio/Voice): fixed voice clips by content type
+- [Audio/Voice/](/D:/english_shorts_python_starter/Audio/Voice): optional recorded voice clips by content type
 - [Audio/TestMusic/](/D:/english_shorts_python_starter/Audio/TestMusic): test tracks
 
 Hindi word text uses Baloo 2 and benefits from Pillow with RAQM/Devanagari shaping support. The scripts include font fallbacks for Hindi but a compatible Pillow build is preferred.
@@ -141,10 +147,11 @@ Install the main dependencies:
 python -m pip install -r requirements.txt
 ```
 
-Run the complete pipeline, including sheet sync:
+Run the standard pipeline, including sheet sync. Diwali is excluded and can be run separately:
 
 ```powershell
 python run_all.py all
+python run_all.py diwali
 ```
 
 Run one content type:

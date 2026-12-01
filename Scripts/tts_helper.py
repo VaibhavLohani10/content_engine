@@ -21,14 +21,13 @@ import asyncio
 import copy
 import hashlib
 import os
+import random
 import re
 import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.abspath(os.path.join(HERE, ".."))
-
-AUDIO_EXTS = (".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac", ".opus")
 
 # Every value can be overridden in config.json -> "tts" (shared) or -> "<script>" -> "tts" (one script).
 TTS_DEFAULTS = {
@@ -40,7 +39,6 @@ TTS_DEFAULTS = {
     "pitch": "+0Hz",
     "volume": "+0%",
     "retries": 3,
-    "generate_missing_phrases": True,  # create fixed phrases ("Don't say this!") only when the file is missing
     "phrases": {},
 }
 
@@ -74,6 +72,19 @@ def settings(config, script_key=None):
         if isinstance(block, dict) and isinstance(block.get("tts"), dict):
             _merge(merged, copy.deepcopy(block["tts"]))
     return merged
+
+
+def for_video(s):
+    """Choose one configured voice for each language and reuse it for a video's speech."""
+    selected = copy.deepcopy(s)
+    for key in ("voice_en", "voice_hi"):
+        voices = selected.get(key)
+        if isinstance(voices, (list, tuple)):
+            choices = [str(voice).strip() for voice in voices if str(voice).strip()]
+            if not choices:
+                raise ValueError(f"TTS setting '{key}' must contain at least one voice ID.")
+            selected[key] = random.choice(choices)
+    return selected
 
 
 def clean_text(text):
@@ -130,6 +141,11 @@ def speak(text, s, lang=None, dest=None):
         return None
     lang = lang or detect_lang(text)
     voice = s["voice_hi"] if lang == "hi" else s["voice_en"]
+    if isinstance(voice, (list, tuple)):
+        choices = [str(item).strip() for item in voice if str(item).strip()]
+        if not choices:
+            raise ValueError(f"TTS setting 'voice_{lang}' must contain at least one voice ID.")
+        voice = random.choice(choices)
 
     if dest:
         path = dest
@@ -148,18 +164,27 @@ def speak(text, s, lang=None, dest=None):
     return path if _synthesize(text, voice, s, path) else None
 
 
-def ensure_phrases(s, folder, phrases):
-    """Create the fixed voice phrases that do not exist yet. Recorded files are never overwritten.
+def synthesize_phrases(s, phrases):
+    """Return phrase audio paths keyed by file stem, using this video's selected voice."""
+    if not s.get("enabled", True):
+        return {}
+    return {
+        os.path.splitext(os.path.basename(str(name)))[0]: speak(text, s)
+        for name, text in (phrases or {}).items()
+    }
 
-    `phrases` maps a file name (without extension) to the text to say.
-    """
-    if not (s.get("enabled", True) and s.get("generate_missing_phrases", True)):
-        return
-    os.makedirs(folder, exist_ok=True)
-    for name, text in (phrases or {}).items():
-        if any(os.path.isfile(os.path.join(folder, name + ext)) for ext in AUDIO_EXTS):
+
+def apply_phrase_audio(voice, phrase_audio):
+    """Replace configured fixed-phrase files with this video's synthesized audio paths."""
+    selected = copy.deepcopy(voice)
+    for clip in selected.get("clips", []):
+        if not isinstance(clip, dict) or not clip.get("file"):
             continue
-        speak(text, s, dest=os.path.join(folder, name + ".mp3"))
+        name = os.path.splitext(os.path.basename(str(clip["file"])))[0]
+        if name in phrase_audio:
+            clip["_tts_phrase_key"] = name
+            clip["file"] = phrase_audio[name]
+    return selected
 
 
 if __name__ == "__main__":

@@ -237,7 +237,7 @@ def plan_row(row, conf):
     plan = {"clips": [], "green_delay": 0.4, "why_delay": 1.0, "follow_delay": 2.0}
     if v.get("enabled", True):
         folder = voice_folder(v)
-        gap = float(v.get("gap", 0.15))
+        gap = float(v.get("gap", 0.1))
         gain = float(v.get("gain", 1.0))
         files = v.get("files", {})
         digits = len(eg.CONFIG["countdown"]["digits"])
@@ -289,7 +289,7 @@ def plan_row(row, conf):
         if row.get("explanation"):
             why = load(files.get("why", "why"))
             if why:
-                why_delay = max(why_delay, end + 0.2)
+                why_delay = max(why_delay, end + gap + 0.05)
                 plan["clips"].append((q_len + why_delay - 0.05, why[0] * gain))
                 end = why_delay + why[1]
             said = load(row.get("explanation_audio"))
@@ -316,16 +316,25 @@ def plan_row(row, conf):
 # ---------------------------------------------------------------- drawing helpers
 
 def draw_title(d, text, cy=None):
-    """Spaced Bebas Neue title that shrinks until it fits."""
+    """Draw a spaced heading in a compact, high-contrast banner."""
     P = eg.P
     size = 28
     while size > 14:
         font = eg.get_font("bebas", 400, P(size))
         spacing = 0.16 * P(size)
-        if sum(font.getlength(ch) for ch in text) + spacing * (len(text) - 1) <= P(300):
+        text_width = sum(font.getlength(ch) for ch in text) + spacing * (len(text) - 1)
+        if text_width <= P(300):
             break
         size -= 1
-    eg.spaced_text(d, text, eg.W / 2, cy if cy is not None else P(67), font, spacing, eg.COL["navy"])
+    center_y = cy if cy is not None else P(67)
+    padding = P(12)
+    half_height = P(19)
+    d.rounded_rectangle(
+        (eg.W / 2 - text_width / 2 - padding, center_y - half_height,
+         eg.W / 2 + text_width / 2 + padding, center_y + half_height),
+        radius=P(9), fill=eg.COL["navy"], outline=eg.COL["yellow"], width=P(2),
+    )
+    eg.spaced_text(d, text, eg.W / 2, center_y, font, spacing, eg.COL["white"])
 
 
 def icon(d, kind, cx, cy, r, color, width):
@@ -420,7 +429,14 @@ def build_question_scene(row, base):
     d = eg.ImageDraw.Draw(static)
     draw_title(d, conf["title"])
     prompt_font = eg.fit_font("bebas", 400, P(26), conf["prompt"], P(300))
-    d.text((eg.W / 2, P(112)), conf["prompt"], font=prompt_font, fill=COL["navy"], anchor="mm")
+    prompt_width = min(P(324), prompt_font.getlength(conf["prompt"]) + P(24))
+    prompt_y = P(112)
+    d.rounded_rectangle(
+        (eg.W / 2 - prompt_width / 2, prompt_y - P(18),
+         eg.W / 2 + prompt_width / 2, prompt_y + P(18)),
+        radius=P(12), fill=COL["yellow"], outline=COL["navy"], width=P(2),
+    )
+    d.text((eg.W / 2, prompt_y), conf["prompt"], font=prompt_font, fill=COL["navy"], anchor="mm")
 
     words = parse(row["wrong_sentence"], plain=True)                  # the mistake is not marked here
     size, font, fbold, lines = fit(words, range(36, 21, -2), P(312 - 6 - 44), 6)
@@ -684,9 +700,14 @@ def attach_tts(row, conf):
     """Generate row speech unless an audio file was explicitly provided."""
     if NO_TTS or tts_helper is None or not conf.get("voice", {}).get("enabled", True):
         return
-    opts = tts_helper.settings(eg.CONFIG, "wrongright")
+    opts = tts_helper.for_video(tts_helper.settings(eg.CONFIG, "wrongright"))
     if not opts.get("enabled", True):
         return
+    files = conf["voice"].setdefault("files", {})
+    phrase_texts = opts.get("phrases", {})
+    phrase_audio = tts_helper.synthesize_phrases(opts, phrase_texts)
+    for key, path in phrase_audio.items():
+        files[key] = path
     for key, field, flag in (
         ("wrong_audio", "wrong_sentence", "read_wrong"),
         ("correct_audio", "correct_sentence", "read_correct"),
@@ -744,12 +765,6 @@ def main():
     print(f"Styles loaded: {[s.get('name') for s in styles]} (mode: {mode})")
     os.makedirs(args.output, exist_ok=True)
 
-    if tts_helper and not NO_TTS and config["wrongright"]["voice"].get("enabled", True):
-        opts = tts_helper.settings(eg.CONFIG, "wrongright")
-        files = config["wrongright"]["voice"].get("files", {})
-        phrases = {files.get(key, key): phrase for key, phrase in opts.get("phrases", {}).items()}
-        tts_helper.ensure_phrases(opts, voice_folder(config["wrongright"]["voice"]), phrases)
-
     for i, row in enumerate(rows, 1):
         check_row(row, i)
         if styles:
@@ -765,10 +780,13 @@ def main():
             eg.configure(config)
             base = base_cache.setdefault(None, eg.make_base())
 
-        attach_tts(row, eg.CONFIG["wrongright"])
-        plan_row(row, eg.CONFIG["wrongright"])                        # voice timing for this row
-        eg.CONFIG["video"]["durations"] = list(eg.CONFIG["wrongright"]["durations"])
-        eg.CONFIG["countdown"]["start_at"] = eg.CONFIG["wrongright"]["countdown_start"]
+        row_conf = copy.deepcopy(eg.CONFIG["wrongright"])
+        attach_tts(row, row_conf)
+        plan_row(row, row_conf)                                       # voice timing for this row
+        eg.CONFIG["wrongright"]["durations"] = list(row_conf["durations"])
+        eg.CONFIG["wrongright"]["countdown_start"] = row_conf["countdown_start"]
+        eg.CONFIG["video"]["durations"] = list(row_conf["durations"])
+        eg.CONFIG["countdown"]["start_at"] = row_conf["countdown_start"]
 
         if args.preview:
             scenes = build_scenes(row, base)

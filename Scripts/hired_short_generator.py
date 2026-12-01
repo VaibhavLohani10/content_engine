@@ -137,24 +137,116 @@ def cfg():
     return eg.CONFIG["hired"]
 
 
-def ensure_tts_phrases(config, hired_conf):
+def tts_voice_for_video(config, hired_conf, settings, row=None):
     voice = hired_conf.get("voice") or {}
-    if not voice.get("enabled", True):
-        return
-    if tts_helper is None:
-        eg.note_once("Note: --tts needs tts_helper.py and edge-tts. Run: python -m pip install edge-tts")
-        return
-
+    voice = copy.deepcopy(voice)
+    if not settings.get("enabled", True):
+        return voice
     phrases = voice.get("tts_phrases", {})
-    configured = {}
-    for clip in voice.get("clips", []):
-        name = os.path.splitext(os.path.basename(str(clip.get("file", ""))))[0]
-        if name and name in phrases:
-            configured[name] = phrases[name]
     folder = voice.get("folder", "Audio/Voice/Hired")
     if not os.path.isabs(folder):
         folder = os.path.abspath(os.path.join(PROJECT_ROOT, folder))
-    tts_helper.ensure_phrases(tts_helper.settings(config, "hired"), folder, configured)
+
+    def clip_duration(path):
+        data = decode_audio(path) if path else None
+        return len(data) / eg.SAMPLE_RATE if data is not None else 0.0
+
+    def clip_spec(name):
+        return next((clip for clip in voice.get("clips", [])
+                     if os.path.splitext(os.path.basename(str(clip.get("file", ""))))[0] == name), None)
+
+    def speak(text):
+        path = tts_helper.speak(text, settings) if text else None
+        return path, clip_duration(path)
+
+    def schedule_fixed(name, text, scene, start):
+        spec = clip_spec(name)
+        if spec is None:
+            return start
+        path, duration = speak(text)
+        if path:
+            spec["file"] = path
+        else:
+            duration = clip_duration(find_voice_file(folder, str(spec.get("file", ""))))
+        spec["scene"] = scene
+        spec["at"] = start
+        spec.pop("end_at", None)
+        return start + duration
+
+    def schedule_row(text, scene, start):
+        path, duration = speak(text)
+        if path:
+            voice.setdefault("clips", []).append({"file": path, "scene": scene, "at": start})
+        return start + duration
+
+    if row is None:
+        for clip in voice.get("clips", []):
+            name = os.path.splitext(os.path.basename(str(clip.get("file", ""))))[0]
+            if name in phrases:
+                path = tts_helper.speak(phrases[name], settings)
+                if path:
+                    clip["file"] = path
+        return voice
+
+    # Keep configured cue lines, but schedule them around the spoken sheet content.
+    question_cue_end = schedule_fixed("interviewer_asks", phrases.get("interviewer_asks", ""),
+                                      "question", 0.25)
+    question_start = question_cue_end + 0.1
+    question_end = schedule_row((row or {}).get("question", ""), "question", question_start)
+    candidate_a_show = max(2.5, question_end + 0.1)
+    answer_a_end = schedule_row(
+        "Candidate A says: " + (row or {}).get("answer_a", ""),
+        "question", candidate_a_show + 0.1,
+    )
+    candidate_b_show = max(3.9, answer_a_end + 0.1)
+    answer_b_end = schedule_row(
+        "Candidate B says: " + (row or {}).get("answer_b", ""),
+        "question", candidate_b_show + 0.1,
+    )
+    vote_start = answer_b_end + 0.15
+    vote_end = schedule_fixed("who_gets_the_job", phrases.get("who_gets_the_job", ""),
+                              "question", vote_start)
+    digits = len(eg.CONFIG["countdown"]["digits"])
+    countdown_start = max(float(hired_conf["countdown_start"]), vote_end + 0.2)
+    question_length = max(float(hired_conf["durations"][0]), countdown_start + digits + 0.5,
+                          vote_end + 0.5)
+
+    verdict_cue_end = schedule_fixed("and_the_winner", phrases.get("and_the_winner", ""),
+                                     "verdict", 0.1)
+    winner = (row or {}).get("winner", "")
+    winner_start = verdict_cue_end + 0.1
+    winner_end = schedule_row(f"Candidate {winner} gets the job.", "verdict", winner_start)
+    why_intro_start = winner_end + 0.1
+    why_intro_end = schedule_fixed("why_it_won", phrases.get("why_it_won", ""),
+                                   "verdict", why_intro_start)
+    reason_start = why_intro_end + 0.1
+    reason_end = schedule_row((row or {}).get("reason", ""), "verdict", reason_start)
+    weak_point = (row or {}).get("weak_point", "").strip()
+    weak_end = schedule_row("Avoid this: " + weak_point, "verdict", reason_end + 0.1) if weak_point else reason_end
+    outro_start = weak_end + 0.2
+    outro_end = schedule_fixed("outro", phrases.get("outro", ""), "verdict", outro_start)
+
+    hired_conf["countdown_start"] = round(countdown_start, 2)
+    hired_conf["durations"] = [
+        round(question_length, 2),
+        round(max(float(hired_conf["durations"][1]), outro_end + 1.25), 2),
+    ]
+    hired_conf["_timings"] = {
+        "question": {
+            "candidate_a_dots": max(0.0, candidate_a_show - 0.5),
+            "candidate_a_show": candidate_a_show,
+            "candidate_b_dots": max(0.0, candidate_b_show - 0.5),
+            "candidate_b_show": candidate_b_show,
+            "vote": vote_start,
+        },
+        "verdict": {
+            "winner_stamp": max(1.6, winner_start + 0.25),
+            "loser_stamp": max(2.5, max(1.6, winner_start + 0.25) + 0.7),
+            "why": reason_start,
+            "follow": outro_start,
+        },
+    }
+    return voice
 
 
 def col(name):
@@ -451,6 +543,7 @@ def fit_answer(words, sizes_hi, max_lines=4):
 def build_question_scene(row, base):
     P, COL = eg.P, eg.COL
     conf = cfg()
+    timing = (conf.get("_timings") or {}).get("question", {})
     static = base.copy()
     d = eg.ImageDraw.Draw(static)
     wr.draw_title(d, conf["title"])
@@ -501,9 +594,13 @@ def build_question_scene(row, base):
                eg.Anim(shadowed(sp, COL["navy"]), P(BUB_X), y, delay=t_show)]
         return out
 
-    anims += candidate(y, ah, al, as_, af, ab, A, "A", 1.5, 2.5)
+    a_dots = float(timing.get("candidate_a_dots", 1.5))
+    a_show = float(timing.get("candidate_a_show", 2.5))
+    b_dots = float(timing.get("candidate_b_dots", 2.9))
+    b_show = float(timing.get("candidate_b_show", 3.9))
+    anims += candidate(y, ah, al, as_, af, ab, A, "A", a_dots, a_show)
     y += ah + gap
-    anims += candidate(y, bh, bl, bs, bf, bb, B, "B", 2.9, 3.9)
+    anims += candidate(y, bh, bl, bs, bf, bb, B, "B", b_dots, b_show)
     y += bh
 
     # vote pill
@@ -515,9 +612,10 @@ def build_question_scene(row, base):
     pill = shadowed(pill, COL["navy"], P(2), P(2))
     pill_y = min(P(468), y + P(12))
     if fx("throb"):
-        anims.append(Throb(pill, eg.W / 2, pill_y + pill.height / 2, 4.7))
+        anims.append(Throb(pill, eg.W / 2, pill_y + pill.height / 2, float(timing.get("vote", 4.7))))
     else:
-        anims.append(eg.Anim(pill, (eg.W - pill.width) / 2, pill_y, delay=4.7))
+        anims.append(eg.Anim(pill, (eg.W - pill.width) / 2, pill_y,
+                             delay=float(timing.get("vote", 4.7))))
 
     logo = eg.build_logo_layer(0.0)
     if logo:
@@ -545,6 +643,7 @@ def build_question_scene(row, base):
 def build_verdict_scene(row, base):
     P, COL = eg.P, eg.COL
     conf = cfg()
+    timing = (conf.get("_timings") or {}).get("verdict", {})
     static = base.copy()
     d = eg.ImageDraw.Draw(static)
     wr.draw_title(d, conf["verdict_title"], cy=P(70))
@@ -575,6 +674,8 @@ def build_verdict_scene(row, base):
     y = P(100) + max(0, (avail - (info["A"][4] + info["B"][4] + wh + 2 * gap)) // 3)
     anims = []
     pos = {}
+    winner_stamp = float(timing.get("winner_stamp", 1.6))
+    loser_stamp = float(timing.get("loser_stamp", 2.5))
     for key in ("A", "B"):
         color, _ = cands[key]
         s, f, fb, lines, h = info[key]
@@ -599,7 +700,7 @@ def build_verdict_scene(row, base):
                 sd.text((P(BUB_W) / 2, h - P(15)), weak, font=wf2, fill=R, anchor="mm")
             return shadowed(sp, mix(COL["navy"], (255, 255, 255), 0.55) if dim else COL["navy"])
 
-        t_stamp = 1.6 if is_win else 2.5
+        t_stamp = winner_stamp if is_win else loser_stamp
         av_win = avatar(key, color, P(AV))
         anims.append(eg.Anim(av_win, P(LEFT), y, delay=0.0 if key == "A" else 0.12))
         anims.append(eg.Anim(card(False), P(BUB_X), y, delay=0.0 if key == "A" else 0.12, until=t_stamp if not is_win else None))
@@ -615,8 +716,10 @@ def build_verdict_scene(row, base):
     s_win = stamp_sprite(conf["hired_text"], G)
     s_lose = stamp_sprite(conf["rejected_text"], R)
     win_cx, win_cy = right - s_win.width / 2 + P(6), pos[win][0] + P(18)
-    anims.append(Stamp(s_win, win_cx, win_cy, delay=1.6))
-    anims.append(Stamp(s_lose, right - s_lose.width / 2 + P(6), pos[lose][0] + P(18), delay=2.5))
+    why_delay = float(timing.get("why", 3.4))
+    follow_delay = float(timing.get("follow", 5.2))
+    anims.append(Stamp(s_win, win_cx, win_cy, delay=winner_stamp))
+    anims.append(Stamp(s_lose, right - s_lose.width / 2 + P(6), pos[lose][0] + P(18), delay=loser_stamp))
 
     # why card
     why = shadowed(eg.rounded_sprite(P(312), wh, P(20), COL["cream"], COL["navy"], P(3)), COL["navy"])
@@ -627,13 +730,15 @@ def build_verdict_scene(row, base):
     for i, line in enumerate(wl):
         wr.draw_line(wd, line, P(20), P(18) + P(18) + (i + 0.5) * P(ws * 1.3), wf, wbf, P(ws), COL["navy"],
                      "box", COL["yellow"], COL["navy"])
-    anims.append(eg.Anim(why, P(LEFT), y, delay=3.4))
+    anims.append(eg.Anim(why, P(LEFT), y, delay=why_delay))
 
     logo = eg.build_logo_layer(conf["durations"][0])
     if logo:
         anims.append(logo)
-    follow, icons = eg.build_social_follow_block(eg.CONFIG.get("branding", {}), origin=(P(24), P(510)), delay=5.2)
-    anims.append(eg.Anim(follow, P(24), P(510), delay=5.2))
+    follow, icons = eg.build_social_follow_block(
+        eg.CONFIG.get("branding", {}), origin=(P(24), P(510)), delay=follow_delay,
+    )
+    anims.append(eg.Anim(follow, P(24), P(510), delay=follow_delay))
     if icons:
         anims.append(icons)
     if fx("confetti"):
@@ -678,6 +783,8 @@ def find_voice_file(folder, name):
     """Full path of a voice file given its name with or without extension, else None."""
     if not name:
         return None
+    if os.path.isabs(name) and os.path.isfile(name):
+        return name
     exts = (".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac", ".opus")
     candidates = [name] if os.path.splitext(name)[1].lower() in exts else [name + e for e in exts]
     for c in candidates:
@@ -734,6 +841,9 @@ def build_audio(path):
     digits = len(eg.CONFIG["countdown"]["digits"])
     clips = plan_voice(conf)
     voiced = bool(clips)
+    timings = conf.get("_timings") or {}
+    question_timing = timings.get("question", {})
+    verdict_timing = timings.get("verdict", {})
     duck = float((conf.get("voice") or {}).get("music_duck", 0.45))
 
     mixer = getattr(eg, "mix_music_ducked", None)
@@ -745,9 +855,11 @@ def build_audio(path):
         vol *= float((conf.get("voice") or {}).get("effects_scale", 0.5))
 
     # chat sounds: a soft pop for every bubble / typing start
-    for t in (0.3, 2.5, 3.9):
+    a_dots = float(question_timing.get("candidate_a_dots", 1.5))
+    b_dots = float(question_timing.get("candidate_b_dots", 2.9))
+    for t in (0.3, a_dots, b_dots):
         eg.add_tone(buf, t, 720, 0.07, vol * 0.3, decay=45)
-    for t in (1.5, 2.9):
+    for t in (a_dots, b_dots):
         for k in range(3):
             eg.add_tone(buf, t + 0.18 * k, 980, 0.04, vol * 0.12, decay=90)
     # drumroll tension into the countdown, then the countdown ticks
@@ -756,12 +868,15 @@ def build_audio(path):
     for i, hz in enumerate(audio["tick_hz"][:digits]):
         eg.add_tone(buf, start + i, hz, 0.18, vol * 0.7, decay=14)
     # verdict: big thud when each stamp lands
-    for t, hz in ((q_len + 1.6 + 0.2, 110), (q_len + 2.5 + 0.2, 80)):
+    winner_stamp = float(verdict_timing.get("winner_stamp", 1.6))
+    loser_stamp = float(verdict_timing.get("loser_stamp", 2.5))
+    why_delay = float(verdict_timing.get("why", 3.4))
+    for t, hz in ((q_len + winner_stamp + 0.2, 110), (q_len + loser_stamp + 0.2, 80)):
         eg.add_tone(buf, t, hz, 0.28, vol * 1.0, decay=11)
         eg.add_tone(buf, t, hz * 3.1, 0.08, vol * 0.5, decay=40)
-    eg.add_tone(buf, q_len + 1.8, 1046.5, 0.5, vol * 0.5, decay=6)             # winner chime
-    eg.add_tone(buf, q_len + 1.9, 1568.0, 0.6, vol * 0.4, decay=6)
-    eg.add_tone(buf, q_len + 3.4, 520, 0.08, vol * 0.25, decay=40)             # why card
+    eg.add_tone(buf, q_len + winner_stamp + 0.2, 1046.5, 0.5, vol * 0.5, decay=6)  # winner chime
+    eg.add_tone(buf, q_len + winner_stamp + 0.3, 1568.0, 0.6, vol * 0.4, decay=6)
+    eg.add_tone(buf, q_len + why_delay, 520, 0.08, vol * 0.25, decay=40)       # why card
 
     for t0, samples in clips:
         i = int(t0 * sr)
@@ -805,7 +920,7 @@ def main():
     parser.add_argument("--preview", action="store_true", help="Only write PNG stills, no video.")
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--style-start", type=int, default=0)
-    parser.add_argument("--tts", action="store_true", help="Create missing fixed voice clips with edge-tts.")
+    parser.add_argument("--tts", action="store_true", help="Synthesize narration for each video with edge-tts.")
     args = parser.parse_args()
     if not os.path.isabs(args.output):
         args.output = os.path.abspath(os.path.join(PROJECT_ROOT, args.output))
@@ -830,8 +945,12 @@ def main():
     if args.limit:
         rows = rows[: args.limit]
     print(f"Read {len(rows)} row(s) from {source}.")
-    if args.tts:
-        ensure_tts_phrases(config, merged)
+    tts_settings = None
+    if args.tts and merged.get("voice", {}).get("enabled", True):
+        if tts_helper is None:
+            eg.note_once("Note: --tts needs tts_helper.py and edge-tts. Run: python -m pip install edge-tts")
+        else:
+            tts_settings = tts_helper.settings(config, "hired")
 
     styles, mode = eg.get_styles(config, "hired")
     base_cache, last = {}, None
@@ -857,6 +976,13 @@ def main():
             base = base_cache.setdefault(None, iv.office_base(eg.make_base(), eg.CONFIG["hired"]))
         eg.CONFIG["video"]["durations"] = list(eg.CONFIG["hired"]["durations"])
         eg.CONFIG["countdown"]["start_at"] = eg.CONFIG["hired"]["countdown_start"]
+        if tts_settings is not None:
+            voice_settings = tts_helper.for_video(tts_settings)
+            eg.CONFIG["hired"]["voice"] = tts_voice_for_video(
+                config, eg.CONFIG["hired"], voice_settings, row=row,
+            )
+            eg.CONFIG["video"]["durations"] = list(eg.CONFIG["hired"]["durations"])
+            eg.CONFIG["countdown"]["start_at"] = eg.CONFIG["hired"]["countdown_start"]
 
         if args.preview:
             scenes = build_scenes(row, base)

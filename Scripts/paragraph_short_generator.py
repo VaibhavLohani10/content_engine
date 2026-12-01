@@ -58,6 +58,7 @@ try:
     import english_short_generator as eg
     import Wrong_right_short_generator as wr
     import interview_short_generator as iv
+    import tts_helper
 except ImportError:
     raise SystemExit("english_short_generator.py, Wrong_right_short_generator.py and interview_short_generator.py "
                      "must be in the same folder as this script.")
@@ -604,7 +605,9 @@ def main():
         if args.tts and not row["_audio"]:
             out_mp3 = os.path.join(audio_dir(conf), f"{i:03d}.mp3")
             print(f"Row {i}: making the voice with edge-tts...")
-            if tts_make(row["text"], out_mp3, row.get("voice") or conf["tts_voice"], conf["tts_rate"]):
+            video_tts_settings = tts_helper.for_video(tts_helper.settings(config, "paragraph"))
+            voice = row.get("voice") or video_tts_settings["voice_en"] or conf["tts_voice"]
+            if tts_make(row["text"], out_mp3, voice, conf["tts_rate"]):
                 row["_audio"] = out_mp3
 
         durations = plan_row(row, conf)

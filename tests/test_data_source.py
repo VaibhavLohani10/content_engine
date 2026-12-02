@@ -15,6 +15,9 @@ import english_short_generator as quiz_generator
 from english_short_generator import normalize_google_sheet_csv_url, resolve_branding_asset, load_visible_brand_frame, find_music_files
 import hired_short_generator
 import interview_short_generator
+import make_schedule_rows
+import paragraph_short_generator
+import update_content_sheet_status
 import Wrong_right_short_generator
 import idiom_short_generator
 import tts_helper
@@ -146,6 +149,114 @@ class DataSourceTests(unittest.TestCase):
 
         answer_start, why_start = [clip[0] for clip in Wrong_right_short_generator.PLAN["clips"]]
         self.assertAlmostEqual(why_start - (answer_start + 1.0), 0.1)
+
+    def test_source_sheet_status_adds_column_and_marks_nonempty_rows(self):
+        class FakeResponse:
+            def json(self):
+                return {"values": [["question", "answer"], ["Q?", "A."], ["", ""]]}
+
+        class FakeApi:
+            def __init__(self):
+                self.calls = []
+
+            def request(self, method, url, **kwargs):
+                self.calls.append((method, url, kwargs))
+                return FakeResponse()
+
+        api = FakeApi()
+        marked = update_content_sheet_status.update_tab_status(api, "sheet-id", "Quiz")
+
+        self.assertEqual(marked, 1)
+        writes = [call for call in api.calls if call[0] == "PUT"]
+        self.assertEqual(len(writes), 2)
+        self.assertIn("C1", writes[0][1])
+        self.assertEqual(writes[0][2]["json"]["values"], [["status"]])
+        self.assertIn("C2%3AC3", writes[1][1])
+        self.assertEqual(
+            writes[1][2]["json"]["values"],
+            [["content created by script"], [""]],
+        )
+
+    def test_source_status_routes_configured_sheet_gids_to_tabs(self):
+        source_sections = {
+            "data_source": ("url", 0),
+            "word": ("sheet_url", 1),
+            "idiom": ("sheet_url", 2),
+            "wrongright": ("sheet_url", 3),
+            "interview": ("sheet_url", 4),
+            "paragraph": ("sheet_url", 5),
+            "hired": ("sheet_url", 6),
+        }
+        config = {}
+        for section, (url_key, gid) in source_sections.items():
+            config[section] = {
+                url_key: f"https://docs.google.com/spreadsheets/d/sheet-id/edit?gid={gid}#gid={gid}"
+            }
+
+        class FakeResponse:
+            def __init__(self, value):
+                self.value = value
+
+            def json(self):
+                return self.value
+
+        class FakeApi:
+            def __init__(self):
+                self.calls = []
+
+            def request(self, method, url, **kwargs):
+                self.calls.append((method, url, kwargs))
+                if method == "GET" and url.endswith("/sheet-id"):
+                    return FakeResponse({
+                        "sheets": [
+                            {"properties": {"sheetId": gid, "title": f"Tab {gid}"}}
+                            for gid in range(7)
+                        ]
+                    })
+                if method == "GET":
+                    return FakeResponse({"values": [["question", "status"], ["Q?", ""]]})
+                return FakeResponse({})
+
+        api = FakeApi()
+        update_content_sheet_status.mark_source_sheets(api, config)
+
+        tab_reads = [call[1] for call in api.calls if call[0] == "GET" and "/values/" in call[1]]
+        self.assertEqual(len(tab_reads), 7)
+        for gid in range(7):
+            self.assertIn(f"Tab%20{gid}", tab_reads[gid])
+
+    def test_schedule_rows_use_first_contiguous_empty_range(self):
+        occupied_rows = {2, 3, 4, 5, 6, *range(1001, 1013)}
+
+        self.assertEqual(make_schedule_rows.first_available_row(occupied_rows, 12), 7)
+        self.assertEqual(make_schedule_rows.first_available_row({2, 3, 5}, 2), 6)
+        self.assertEqual(make_schedule_rows.first_available_row(set(), 2), 2)
+
+    def test_paragraph_tts_cache_detects_changed_text_voice_or_rate(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            audio_path = os.path.join(temp_dir, "001.mp3")
+            manifest_path = paragraph_short_generator.tts_manifest_path(audio_path)
+            signature = paragraph_short_generator.tts_signature("Old paragraph", "en-IN-NeerjaNeural", "-5%")
+            with open(manifest_path, "w", encoding="utf-8") as handle:
+                json.dump(signature, handle)
+
+            self.assertTrue(paragraph_short_generator.tts_cache_matches(
+                audio_path, "Old paragraph", "en-IN-NeerjaNeural", "-5%"
+            ))
+            self.assertFalse(paragraph_short_generator.tts_cache_matches(
+                audio_path, "New paragraph", "en-IN-NeerjaNeural", "-5%"
+            ))
+            self.assertFalse(paragraph_short_generator.tts_cache_matches(
+                audio_path, "Old paragraph", "en-US-AriaNeural", "-5%"
+            ))
+            self.assertFalse(paragraph_short_generator.tts_cache_matches(
+                audio_path, "Old paragraph", "en-IN-NeerjaNeural", "+0%"
+            ))
+
+            os.remove(manifest_path)
+            self.assertIsNone(paragraph_short_generator.tts_cache_matches(
+                audio_path, "Old paragraph", "en-IN-NeerjaNeural", "-5%"
+            ))
 
     def test_interview_tts_replaces_fixed_phrase_files_per_video(self):
         settings = {"voice_en": "voice-en-a"}

@@ -1,3 +1,4 @@
 opencv-python
 pillow
 numpy
+tzdata>=2024.1; sys_platform == "win32"

@@ -26,7 +26,8 @@ VOICE - three ways, use whichever you like:
   1. Your own edge-tts files: save each row's audio as  Audio/Voice/Paragraph/001.mp3, 002.mp3 ...
      (the row number, or any name written in the "audio" column).
   2. Let this script do it:  pip install edge-tts   then run with  --tts .  It creates the audio AND the exact
-     word timings (001.json) for every row that has no audio yet, so the highlight is perfectly in sync.
+     word timings (001.json) for rows that need audio. Generated TTS is refreshed when its text, voice, or rate
+     changes. Use --refresh-tts to force-refresh default row audio; explicit "audio" column files are preserved.
   3. No audio at all: the video still works as silent read-along practice (reading speed in config: "wpm").
   If a file has no word timings (001.json), the words are timed from the audio length and the word lengths -
   close, and good enough for a read-along.
@@ -42,6 +43,7 @@ import asyncio
 import bisect
 import copy
 import csv
+import hashlib
 import io
 import json
 import os
@@ -163,7 +165,27 @@ def tts_make(text, out_path, voice, rate):
         handle.write(audio)
     with open(os.path.splitext(out_path)[0] + ".json", "w", encoding="utf-8") as handle:
         json.dump(marks, handle)
+    with open(tts_manifest_path(out_path), "w", encoding="utf-8") as handle:
+        json.dump(tts_signature(text, voice, rate), handle)
     return True
+
+
+def tts_manifest_path(out_path):
+    return os.path.splitext(out_path)[0] + ".tts.json"
+
+
+def tts_signature(text, voice, rate):
+    clean_text = re.sub(r"\*", "", text)
+    text_hash = hashlib.sha256(clean_text.encode("utf-8")).hexdigest()
+    return {"text_sha256": text_hash, "voice": voice, "rate": rate}
+
+
+def tts_cache_matches(out_path, text, voice, rate):
+    manifest_path = tts_manifest_path(out_path)
+    if not os.path.isfile(manifest_path):
+        return None
+    with open(manifest_path, encoding="utf-8") as handle:
+        return json.load(handle) == tts_signature(text, voice, rate)
 
 
 def speech_span(samples):
@@ -549,9 +571,16 @@ def main():
     parser.add_argument("--preview", action="store_true", help="Only write PNG stills, no video.")
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--style-start", type=int, default=0)
-    parser.add_argument("--tts", action="store_true", help="Create missing voice files with edge-tts (pip install edge-tts).")
+    parser.add_argument("--tts", action="store_true", help="Create or refresh generated voice files with edge-tts.")
+    parser.add_argument(
+        "--refresh-tts",
+        action="store_true",
+        help="Force-refresh default row audio. Requires --tts; explicit audio-column files are preserved.",
+    )
     parser.add_argument("--gemini", action="store_true", help="Generate missing pictures from image_prompt (needs GEMINI_API_KEY).")
     args = parser.parse_args()
+    if args.refresh_tts and not args.tts:
+        parser.error("--refresh-tts requires --tts")
     if not os.path.isabs(args.output):
         args.output = os.path.abspath(os.path.join(PROJECT_ROOT, args.output))
     if not os.path.isabs(args.config):
@@ -602,13 +631,24 @@ def main():
                 row["_image"] = target
 
         row["_audio"] = find_audio(row, conf)
-        if args.tts and not row["_audio"]:
+        explicit_audio_exists = bool(row.get("audio") and row["_audio"])
+        if args.tts and not explicit_audio_exists:
             out_mp3 = os.path.join(audio_dir(conf), f"{i:03d}.mp3")
-            print(f"Row {i}: making the voice with edge-tts...")
             video_tts_settings = tts_helper.for_video(tts_helper.settings(config, "paragraph"))
             voice = row.get("voice") or video_tts_settings["voice_en"] or conf["tts_voice"]
-            if tts_make(row["text"], out_mp3, voice, conf["tts_rate"]):
-                row["_audio"] = out_mp3
+            cache_matches = tts_cache_matches(out_mp3, row["text"], voice, conf["tts_rate"])
+            refresh = args.refresh_tts or not row["_audio"] or cache_matches is False
+            if refresh:
+                print(f"Row {i}: making the voice with edge-tts...")
+                if tts_make(row["text"], out_mp3, voice, conf["tts_rate"]):
+                    row["_audio"] = out_mp3
+                elif args.refresh_tts or cache_matches is False:
+                    raise SystemExit(f"Row {i}: TTS refresh failed; refusing to reuse stale audio.")
+            elif cache_matches is None:
+                print(
+                    f"Row {i}: preserving existing audio without TTS metadata; "
+                    "use --refresh-tts to replace it."
+                )
 
         durations = plan_row(row, conf)
         eg.CONFIG["video"]["durations"] = list(durations)

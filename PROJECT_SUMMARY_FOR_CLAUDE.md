@@ -179,6 +179,35 @@ python Scripts\sync_google_sheets.py --type all
 python Scripts\sync_google_sheets.py --type wrongright
 ```
 
+## Daily Render and Publishing Workflow
+
+[daily.bat](/D:/english_shorts_python_starter/daily.bat) syncs the source sheets, marks their non-empty
+rows as `content created by script`, renders content with TTS, creates schedule rows for recent videos,
+and appends them to the Google Sheet configured in the scheduler project's `.env`
+(`GOOGLE_SHEET_TAB` defaults to `Schedule`). It validates the scheduler queue, then stops so the
+video-scheduler can be run manually.
+
+The batch file uses the `.venv` in each project. By default it expects a sibling folder named
+`video-scheduler`; set `VIDEO_SCHEDULER_DIR` first if it is elsewhere. It uses the scheduler's Google
+credentials and sheet configuration without changing its `.env` file. The source status is written
+immediately after sync, before rendering, as requested; it indicates the rows were read, not that every
+video finished rendering. Set `DAILY_DRY_RUN=1` to sync/render locally and preview the schedule plan
+without writing statuses or scheduler rows. Set `RUN_VIDEO_SCHEDULER=1` only if you want the batch file
+to start live publishing after the handoff.
+
+To run the scheduler manually after the batch completes:
+
+```powershell
+Set-Location D:\video-scheduler
+.\.venv\Scripts\python.exe -m video_scheduler run
+```
+
+To inspect schedule rows without writing files or contacting the publishing service:
+
+```powershell
+& .\.venv\Scripts\python.exe Scripts\make_schedule_rows.py --dry-run --max-age-hours 0
+```
+
 Run one generator directly:
 
 ```powershell

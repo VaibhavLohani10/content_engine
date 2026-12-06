@@ -78,7 +78,7 @@ IDIOM_DEFAULTS = {
         "read_meaning": True,
         "read_example": True,
         "read_origin": False,
-        "gap": 0.2,
+        "gap": 0.35,
         "phrases": {
             "idiom_of_the_day": "Idiom of the day!",
             "guess_meaning": "Can you guess the meaning?",
@@ -101,10 +101,10 @@ IDIOM_VOICE_DEFAULTS = {
     "effects_scale": 0.5,            # beeps/ticks are scaled by this while the voice is on (0 = no beeps)
     "music_duck": 0.45,              # background music drops to this level under a voice line (1 = off)
     "clips": [
-        {"file": "idiom_of_the_day", "scene": "question", "at": 0.15},    # "Idiom of the day!"
-        {"file": "guess_meaning", "scene": "question", "at": 1.45},       # "Can you guess the meaning?"
-        {"file": "it_means", "scene": "answer", "end_at": 0.3},           # "It means..." (ends as the meaning appears)
-        {"file": "for_example", "scene": "answer", "at": 0.45},           # "For example..." (optional)
+        {"file": "idiom_of_the_day", "scene": "question", "at": 0.25},    # "Idiom of the day!"
+        {"file": "guess_meaning", "scene": "question", "at": 1.65},       # "Can you guess the meaning?"
+        {"file": "it_means", "scene": "answer", "end_at": 0.4},           # "It means..." (ends as the meaning appears)
+        {"file": "for_example", "scene": "answer", "at": 0.65},           # "For example..." (optional)
         {"file": "outro", "scene": "answer", "at": -3.0},                 # "Follow for a new idiom every day!" (optional)
     ],
 }
@@ -363,10 +363,10 @@ def prepare_idiom_tts_timing(row):
     folder = str(settings.get("folder", ""))
     folder = folder if os.path.isabs(folder) else os.path.abspath(os.path.join(PROJECT_ROOT, folder))
     opts = tts_helper.settings(eg.CONFIG, "idiom") if tts_helper else {}
-    gap = float(opts.get("gap", 0.2))
+    gap = float(opts.get("gap", 0.35))
     layout = []
     scene_parts = {scene: [p for p in parts if p["scene"] == scene] for scene in ("question", "answer")}
-    q_at = 0.2
+    q_at = 0.35
     for clip in settings.get("clips", []):
         if (not isinstance(clip, dict) or str(clip.get("scene", "question")).lower() != "question"
                 or clip.get("_tts_phrase_key", clip.get("file")) == "outro"):
@@ -383,7 +383,7 @@ def prepare_idiom_tts_timing(row):
         layout.append(dict(part, at=q_at + gap))
         q_at += len(data) / eg.SAMPLE_RATE + gap
 
-    answer_at = 0.2
+    answer_at = 0.35
     cue_ends = {}
     cue_lengths = {}
     for clip in settings.get("clips", []):

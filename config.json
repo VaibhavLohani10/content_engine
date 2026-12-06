@@ -637,10 +637,10 @@
       "effects_scale": 0.5,
       "music_duck": 0.45,
       "clips": [
-        { "file": "idiom_of_the_day", "scene": "question", "at": 0.15 },
-        { "file": "guess_meaning", "scene": "question", "at": 1.45 },
-        { "file": "it_means", "scene": "answer", "end_at": 0.3 },
-        { "file": "for_example", "scene": "answer", "at": 0.45 },
+        { "file": "idiom_of_the_day", "scene": "question", "at": 0.25 },
+        { "file": "guess_meaning", "scene": "question", "at": 1.65 },
+        { "file": "it_means", "scene": "answer", "end_at": 0.4 },
+        { "file": "for_example", "scene": "answer", "at": 0.65 },
         { "file": "outro", "scene": "answer", "at": -3.0 }
       ]
     },

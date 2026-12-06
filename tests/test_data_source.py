@@ -296,11 +296,11 @@ class DataSourceTests(unittest.TestCase):
 
         self.assertEqual(conf["voice"]["files"]["dont_say_this"], "Audio/TTS/row-voice.mp3")
 
-    def test_quiz_uses_shorter_tts_gaps_and_shows_follow_block_during_outro(self):
+    def test_quiz_uses_no_tts_gaps_and_shows_follow_block_during_outro(self):
         config = {
             "video": {"durations": [2.0, 2.0]},
             "countdown": {"digits": [3], "start_at": 0.5},
-            "english": {"tts": {"gap": 0.08}},
+            "english": {"tts": {"gap": 0.0}},
         }
         settings = {
             "enabled": True,
@@ -310,7 +310,15 @@ class DataSourceTests(unittest.TestCase):
             "clips": [],
         }
         audio = (np.zeros(4410), 0.1)
-        row = {"_voice_settings": settings, "_tts_audio": {"question": "question.mp3"}}
+        row = {
+            "_voice_settings": settings,
+            "_tts_audio": {
+                "question": "question.mp3",
+                "options": ["option_a.mp3", "option_b.mp3", "option_c.mp3"],
+                "correct": "correct.mp3",
+                "explanation": "explanation.mp3",
+            },
+        }
         with patch.object(quiz_generator, "CONFIG", config), \
                 patch.object(quiz_generator, "_quiz_clip", return_value=audio) as cue_clip, \
                 patch.object(quiz_generator, "_quiz_audio", return_value=audio), \
@@ -318,9 +326,16 @@ class DataSourceTests(unittest.TestCase):
             quiz_generator.prepare_quiz_voice(row)
 
         choose_start = quiz_generator.QUIZ_VOICE_PLAN["clips"][0][0]
-        question_start = quiz_generator.QUIZ_VOICE_PLAN["clips"][1][0]
+        clips = quiz_generator.QUIZ_VOICE_PLAN["clips"]
+        question_start = clips[1][0]
+        answer_is_start = clips[5][0]
+        correct_start = clips[6][0]
+        why_start = clips[7][0]
         outro_start = quiz_generator.QUIZ_VOICE_PLAN["clips"][-1][0]
-        self.assertAlmostEqual(question_start - choose_start - audio[1], 0.08)
+        self.assertAlmostEqual(question_start - choose_start - audio[1], 0.0)
+        self.assertAlmostEqual(answer_is_start, config["video"]["durations"][0])
+        self.assertAlmostEqual(correct_start - answer_is_start - audio[1], 0.0)
+        self.assertAlmostEqual(why_start - correct_start - audio[1], 0.0)
         self.assertEqual(cue_clip.call_args_list[-1].args[1], "outro")
         self.assertAlmostEqual(quiz_generator.QUIZ_FOLLOW_DELAY, outro_start - config["video"]["durations"][0])
         self.assertGreater(config["video"]["durations"][1] - 1 / 30,
@@ -365,7 +380,7 @@ class DataSourceTests(unittest.TestCase):
 
         self.assertEqual(
             [call.args[0] for call in speak.call_args_list],
-            ["Option A. apple", "Option B. banana", "Option C. cherry"],
+            ["A. apple", "B. banana", "C. cherry"],
         )
 
     def test_quiz_option_words_are_brown_and_letters_remain_blue(self):
@@ -475,7 +490,8 @@ class DataSourceTests(unittest.TestCase):
         spec.loader.exec_module(runner)
 
         calls = []
-        with patch.object(runner, "run_script", side_effect=lambda *args: calls.append(args)):
+        with patch.object(runner, "run_script", side_effect=lambda *args: calls.append(args)), \
+                patch.object(runner, "clear_existing_videos"):
             for content_type, script_name in (
                 ("interview", "interview_short_generator.py"),
                 ("paragraph", "paragraph_short_generator.py"),
@@ -495,6 +511,7 @@ class DataSourceTests(unittest.TestCase):
 
         calls = []
         with patch.object(runner, "run_script", side_effect=lambda *args: calls.append(args)), \
+                patch.object(runner, "clear_existing_videos"), \
                 patch("sys.argv", ["run_all.py", "all"]):
             runner.main()
 
@@ -502,6 +519,45 @@ class DataSourceTests(unittest.TestCase):
         generated_scripts = [call[0] for call in calls[1:]]
         self.assertNotIn("diwali/diwali_short_generator.py", generated_scripts)
         self.assertEqual(len(generated_scripts), 7)
+
+    def test_run_all_clears_only_top_level_mp4s_in_selected_output(self):
+        project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        runner_path = os.path.join(project_root, "Scripts", "run_all.py")
+        spec = importlib.util.spec_from_file_location("content_run_all_cleanup_test", runner_path)
+        runner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runner)
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            quiz_dir = os.path.join(temp_dir, "Quiz")
+            idiom_dir = os.path.join(temp_dir, "Idioms")
+            nested_dir = os.path.join(quiz_dir, "archive")
+            os.makedirs(nested_dir)
+            os.makedirs(idiom_dir)
+            for path in (
+                os.path.join(quiz_dir, "old.mp4"),
+                os.path.join(quiz_dir, "keep.png"),
+                os.path.join(nested_dir, "nested.mp4"),
+                os.path.join(idiom_dir, "other.mp4"),
+            ):
+                with open(path, "wb") as handle:
+                    handle.write(b"test")
+
+            calls = []
+
+            def run_after_cleanup(*args):
+                calls.append(args)
+                self.assertFalse(os.path.exists(os.path.join(quiz_dir, "old.mp4")))
+
+            with patch.object(runner, "run_script", side_effect=run_after_cleanup), \
+                    patch("sys.argv", [
+                        "run_all.py", "quiz", "--skip-sync", "--output-root", temp_dir,
+                    ]):
+                runner.main()
+
+            self.assertTrue(os.path.isfile(os.path.join(quiz_dir, "keep.png")))
+            self.assertTrue(os.path.isfile(os.path.join(nested_dir, "nested.mp4")))
+            self.assertTrue(os.path.isfile(os.path.join(idiom_dir, "other.mp4")))
+            self.assertEqual(calls[0][0], "english_short_generator.py")
 
     def test_sync_all_can_skip_diwali_without_disabling_standalone_sync(self):
         project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))

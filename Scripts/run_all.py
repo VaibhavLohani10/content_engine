@@ -17,6 +17,14 @@ def run_script(script_name: str, *extra_args: str) -> None:
         raise SystemExit(result.returncode)
 
 
+def clear_existing_videos(output_dir: Path) -> None:
+    if not output_dir.is_dir():
+        return
+    for path in output_dir.iterdir():
+        if path.is_file() and path.suffix.lower() == ".mp4":
+            path.unlink()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Refresh Google Sheets and generate short-form content.")
     parser.add_argument("type", nargs="?", choices=["quiz", "word", "idiom", "diwali", "wrongright", "interview", "paragraph", "hired", "all"], default="all", help="Content type to render. Use 'all' for the standard pipeline (excludes Diwali).")
@@ -47,6 +55,7 @@ def main() -> None:
         }
 
         for script_name, out_dir in render_targets.values():
+            clear_existing_videos(out_dir)
             command = ["--output", str(out_dir)]
             if args.preview:
                 command.insert(0, "--preview")
@@ -93,6 +102,7 @@ def main() -> None:
         "paragraph": output_root / "Paragraph",
         "hired": output_root / "Hired",
     }[args.type]
+    clear_existing_videos(out_dir)
     command = ["--output", str(out_dir)]
     if args.preview:
         command.insert(0, "--preview")

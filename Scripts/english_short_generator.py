@@ -1012,7 +1012,7 @@ def build_answer_scene(row, base):
         if font.getlength(text) <= P(312 - 56 - 20 - 34 - 12):
             break
     cd.text((start_x, card_h / 2), text, font=font, fill=COL["white"], anchor="lm")
-    anims.append(Anim(card, P(24), P(120), delay=0.1))
+    anims.append(Anim(card, P(24), P(120), delay=0.0))
 
     anims.append(Anim(build_why_card(row["explanation"], row.get("example", "")), P(24), P(224), delay=0.6))
     card, icons = build_social_follow_block(cfg_b, origin=(P(24), P(510)), delay=QUIZ_FOLLOW_DELAY)
@@ -1247,7 +1247,8 @@ QUIZ_TTS_DEFAULTS = {
     "read_correct": True,
     "read_explanation": True,
     "read_example": False,
-    "gap": 0.02,
+    "gap": 0.0,
+    "rate": "+15%",
     "phrases": {
         "choose_answer": "Choose the correct answer!",
         "answer_is": "And the answer is...",
@@ -1381,7 +1382,7 @@ def prepare_quiz_voice(row):
         return
 
     gain = float(settings.get("gain", 1.0))
-    gap = float(CONFIG["english"].get("tts", {}).get("gap", 0.08))
+    gap = float(CONFIG["english"].get("tts", {}).get("gap", 0.0))
     clips = []
     t = 0.2
     outro_start = None
@@ -1400,9 +1401,9 @@ def prepare_quiz_voice(row):
             t += seconds + gap
     digits = len(CONFIG["countdown"]["digits"])
     CONFIG["countdown"]["start_at"] = max(float(CONFIG["countdown"]["start_at"]), t + 0.3)
-    q_len = max(q_len, CONFIG["countdown"]["start_at"] + digits + 0.5)
+    q_len = max(q_len, CONFIG["countdown"]["start_at"] + digits + 0.1)
 
-    t = q_len + 0.1
+    t = q_len
     answer_is = _quiz_clip(settings, "answer_is")
     if answer_is:
         clips.append((t, answer_is[0] * gain))
@@ -1480,7 +1481,7 @@ def attach_quiz_tts(row):
         for letter, key in zip(("A", "B", "C"), ("option_a", "option_b", "option_c")):
             existing = row.get(key + "_audio")
             text = clean_option_text(row.get(key, ""))
-            spoken_option = f"Option {letter}. {text}" if text else ""
+            spoken_option = f"{letter}. {text}" if text else ""
             paths.append(existing or (tts_helper.speak(spoken_option, opts) if spoken_option else None))
         parts["options"] = paths
     choice = correct_choice(row)[1]

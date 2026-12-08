@@ -845,23 +845,45 @@ def build_question_scene(row, base):
     if logo:
         anims.append(logo)
     options = [("A", clean_option_text(row["option_a"])), ("B", clean_option_text(row["option_b"])), ("C", clean_option_text(row["option_c"]))]
-    for i, (letter, word) in enumerate(options):
-        card_w, card_h = P(312), P(62)
+    card_w = P(312)
+    text_x, text_w = P(57), P(234)
+    option_gap = P(8)
+    option_top = P(290)
+    diameter = P(60)
+    max_countdown_y = H - diameter - P(10)
+    max_option_bottom = max_countdown_y - P(12)
+    max_option_height = max_option_bottom - option_top
+    option_layout = []
+    for size in range(28, 11, -1):
+        word_font = get_font("fredoka", 600, P(size))
+        line_h = P(size * 1.15)
+        candidate = []
+        for letter, word in options:
+            lines = wrap_plain(word, word_font, text_w)
+            card_h = max(P(62), len(lines) * line_h + P(18))
+            candidate.append((letter, lines, word_font, line_h, card_h))
+        if sum(item[4] for item in candidate) + option_gap * (len(candidate) - 1) <= max_option_height:
+            option_layout = candidate
+            break
+    if not option_layout:
+        option_layout = candidate
+
+    option_y = option_top
+    for index, (letter, lines, word_font, line_h, card_h) in enumerate(option_layout):
         card = rounded_sprite(card_w, card_h, P(16), COL["cream"], navy, P(3))
         cd = ImageDraw.Draw(card)
         cd.text((P(21), card_h / 2), letter, font=get_font("fredoka", 700, P(26)), fill=navy, anchor="lm")
-        for size in range(28, 15, -1):
-            word_font = get_font("fredoka", 600, P(size))
-            if word_font.getlength(word) <= P(234):
-                break
-        cd.text((P(57), card_h / 2), word, font=word_font,
-                fill=COL.get("option_text", (89, 57, 38)), anchor="lm")
-        anims.append(Anim(card, P(24), P(290) + i * P(76), delay=0.2 + 0.3 * i))
+        first_line_y = card_h / 2 - (len(lines) - 1) * line_h / 2
+        for line_index, line in enumerate(lines):
+            cd.text((text_x, first_line_y + line_index * line_h), line, font=word_font,
+                    fill=COL.get("option_text", (89, 57, 38)), anchor="lm")
+        anims.append(Anim(card, P(24), option_y, delay=0.2 + 0.3 * index))
+        option_y += card_h + option_gap
 
     # 3 - 2 - 1 counter
     start = CONFIG["countdown"]["start_at"]
     digits = CONFIG["countdown"]["digits"]
-    diameter = P(60)
+    countdown_y = min(max(P(530), option_y + P(4)), max_countdown_y)
     for i, digit in enumerate(digits):
         sprite = circle_sprite(diameter, navy)
         ImageDraw.Draw(sprite).text(
@@ -869,7 +891,6 @@ def build_question_scene(row, base):
             font=get_font("poppins", 800, P(32)), fill=COL["yellow"], anchor="mm",
         )
         last = i == len(digits) - 1
-        countdown_y = P(530)
         anims.append(Anim(
             sprite, W / 2 - diameter / 2, countdown_y,
             delay=start + i, until=None if last else start + i + 1, fade=(i == 0),
@@ -1000,21 +1021,34 @@ def build_answer_scene(row, base):
 
     # green answer card
     letter, text = correct_choice(row)
-    card_w, card_h = P(312), P(72)
+    card_w = P(312)
+    answer_top, why_top = P(120), P(224)
+    answer_text_x = P(56) if letter else P(20)
+    answer_text_w = P(312) - answer_text_x - P(20)
+    max_card_h = why_top - answer_top - P(12)
+    answer_layout = None
+    for size in range(38, 11, -1):
+        font = get_font("fredoka", 700, P(size))
+        lines = wrap_plain(text, font, answer_text_w)
+        line_h = P(size * 1.1)
+        card_h = max(P(72), len(lines) * line_h + P(18))
+        if card_h <= max_card_h:
+            answer_layout = (font, lines, line_h, card_h)
+            break
+    if answer_layout is None:
+        answer_layout = (font, lines, line_h, card_h)
+    font, lines, line_h, card_h = answer_layout
     card = rounded_sprite(card_w, card_h, P(18), COL["green"])
     cd = ImageDraw.Draw(card)
-    start_x = P(20)
     if letter:
         cd.text((P(20), card_h / 2), letter, font=get_font("fredoka", 700, P(28)), fill=COL["white"], anchor="lm")
-        start_x = P(56)
-    for size in range(38, 19, -1):
-        font = get_font("fredoka", 700, P(size))
-        if font.getlength(text) <= P(312 - 56 - 20 - 34 - 12):
-            break
-    cd.text((start_x, card_h / 2), text, font=font, fill=COL["white"], anchor="lm")
-    anims.append(Anim(card, P(24), P(120), delay=0.0))
+    first_line_y = card_h / 2 - (len(lines) - 1) * line_h / 2
+    for line_index, line in enumerate(lines):
+        cd.text((answer_text_x, first_line_y + line_index * line_h), line, font=font,
+                fill=COL["white"], anchor="lm")
+    anims.append(Anim(card, P(24), answer_top, delay=0.0))
 
-    anims.append(Anim(build_why_card(row["explanation"], row.get("example", "")), P(24), P(224), delay=0.6))
+    anims.append(Anim(build_why_card(row["explanation"], row.get("example", "")), P(24), why_top, delay=0.6))
     card, icons = build_social_follow_block(cfg_b, origin=(P(24), P(510)), delay=QUIZ_FOLLOW_DELAY)
     anims.append(Anim(card, P(24), P(510), delay=QUIZ_FOLLOW_DELAY))
     if icons:
@@ -1356,7 +1390,30 @@ def _quiz_clip(settings, name):
                  and clip.get("_tts_phrase_key", clip.get("file")) == name), None)
     if not item:
         return None
-    return load_voice_clip(folder, item.get("file"))
+    return trim_quiz_audio(load_voice_clip(folder, item.get("file")))
+
+
+def trim_quiz_audio(audio):
+    if audio is None:
+        return None
+    samples, _ = audio
+    window = max(1, int(SAMPLE_RATE * 0.01))
+    blocks = len(samples) // window
+    if blocks == 0:
+        return audio
+    peak = float(np.max(np.abs(samples)))
+    if peak == 0:
+        return audio
+    block_samples = samples[:blocks * window].reshape(blocks, window)
+    rms = np.sqrt(np.mean(block_samples ** 2, axis=1))
+    active = np.flatnonzero(rms > max(0.001, peak * 0.01))
+    if not len(active):
+        return audio
+    padding = int(SAMPLE_RATE * 0.04)
+    start = max(0, int(active[0]) * window - padding)
+    end = min(len(samples), (int(active[-1]) + 1) * window + padding)
+    trimmed = samples[start:end]
+    return trimmed, len(trimmed) / SAMPLE_RATE
 
 
 def _quiz_audio(path, settings):
@@ -1364,10 +1421,11 @@ def _quiz_audio(path, settings):
         return None
     if os.path.isabs(str(path)) or os.path.isfile(path):
         data = decode_voice_file(path)
-        return (data, len(data) / SAMPLE_RATE) if data is not None else None
+        audio = (data, len(data) / SAMPLE_RATE) if data is not None else None
+        return trim_quiz_audio(audio)
     folder = str(settings.get("folder", ""))
     folder = folder if os.path.isabs(folder) else os.path.abspath(os.path.join(PROJECT_ROOT, folder))
-    return load_voice_clip(folder, path)
+    return trim_quiz_audio(load_voice_clip(folder, path))
 
 
 def prepare_quiz_voice(row):

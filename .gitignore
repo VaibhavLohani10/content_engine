@@ -10,6 +10,7 @@ Testing/
 videos/
 Audio/TTS/
 *.mp4
+logs/
 
 # Local credentials
 .env

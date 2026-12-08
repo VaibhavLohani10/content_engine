@@ -425,6 +425,102 @@ class DataSourceTests(unittest.TestCase):
             for y in range(quiz_generator.P(12), quiz_generator.P(50))
         ))
 
+    def test_quiz_long_options_wrap_and_make_room_for_countdown(self):
+        project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        config = quiz_generator.apply_script_overrides(
+            quiz_generator.load_config(os.path.join(project_root, "config.json")),
+            "english",
+        )
+        with patch.object(quiz_generator, "CONFIG", {}), \
+                patch.object(quiz_generator, "COL", {}), \
+                patch.object(quiz_generator, "W", 1080), \
+                patch.object(quiz_generator, "H", 1920), \
+                patch.object(quiz_generator, "S", 3.0), \
+                patch.object(quiz_generator, "FONT_DIRS", [os.path.join(project_root, "fonts")]):
+            quiz_generator.configure(config)
+            scene = quiz_generator.build_question_scene(
+                {
+                    "question": "Which sentence is grammatically correct?",
+                    "option_a": "I would appreciate it if you could send me the revised schedule before the meeting tomorrow afternoon.",
+                    "option_b": "Please send the schedule tomorrow.",
+                    "option_c": "The meeting is tomorrow.",
+                },
+                quiz_generator.make_base(),
+            )
+
+        cards = [
+            anim for anim in scene.anims
+            if isinstance(anim, quiz_generator.Anim)
+            and anim.x == quiz_generator.P(24)
+            and anim.sprite.size[0] == quiz_generator.P(312)
+            and anim.y >= quiz_generator.P(290)
+        ]
+        countdowns = [
+            anim for anim in scene.anims
+            if isinstance(anim, quiz_generator.Anim)
+            and anim.sprite.size == (quiz_generator.P(60), quiz_generator.P(60))
+        ]
+        self.assertEqual(len(cards), 3)
+        self.assertGreater(cards[0].sprite.height, quiz_generator.P(62))
+        self.assertLessEqual(
+            cards[-1].y + cards[-1].sprite.height + quiz_generator.P(12),
+            countdowns[0].y,
+        )
+
+    def test_quiz_long_correct_answer_wraps_before_why_card(self):
+        project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        config = quiz_generator.apply_script_overrides(
+            quiz_generator.load_config(os.path.join(project_root, "config.json")),
+            "english",
+        )
+        row = {
+            "option_a": "I would appreciate it if you could send me the revised schedule before the meeting tomorrow afternoon.",
+            "option_b": "Please send the schedule tomorrow.",
+            "option_c": "The meeting is tomorrow.",
+            "correct_option": "A",
+            "explanation": "Use the correct sentence.",
+        }
+        with patch.object(quiz_generator, "CONFIG", {}), \
+                patch.object(quiz_generator, "COL", {}), \
+                patch.object(quiz_generator, "W", 1080), \
+                patch.object(quiz_generator, "H", 1920), \
+                patch.object(quiz_generator, "S", 3.0), \
+                patch.object(quiz_generator, "FONT_DIRS", [os.path.join(project_root, "fonts")]), \
+                patch.object(quiz_generator, "build_logo_layer", return_value=None), \
+                patch.object(quiz_generator, "build_social_follow_block", return_value=(None, None)):
+            quiz_generator.configure(config)
+            scene = quiz_generator.build_answer_scene(row, quiz_generator.make_base())
+
+        answer_card = next(
+            anim for anim in scene.anims
+            if isinstance(anim, quiz_generator.Anim)
+            and anim.x == quiz_generator.P(24)
+            and anim.y == quiz_generator.P(120)
+        )
+        why_card = next(
+            anim for anim in scene.anims
+            if isinstance(anim, quiz_generator.Anim)
+            and anim.x == quiz_generator.P(24)
+            and anim.y == quiz_generator.P(224)
+        )
+        self.assertGreater(answer_card.sprite.height, quiz_generator.P(72))
+        self.assertLessEqual(
+            answer_card.y + answer_card.sprite.height + quiz_generator.P(12),
+            why_card.y,
+        )
+
+    def test_quiz_tts_trims_silence_at_clip_edges(self):
+        sample_rate = quiz_generator.SAMPLE_RATE
+        lead = np.zeros(int(sample_rate * 0.2))
+        voice = 0.2 * np.sin(2 * np.pi * 440 * np.arange(int(sample_rate * 0.5)) / sample_rate)
+        tail = np.zeros(int(sample_rate * 0.3))
+        samples = np.concatenate((lead, voice, tail))
+
+        trimmed, seconds = quiz_generator.trim_quiz_audio((samples, len(samples) / sample_rate))
+
+        self.assertLess(seconds, 0.62)
+        self.assertGreater(seconds, 0.55)
+
     def test_word_tts_uses_shorter_pause_between_meaning_languages(self):
         config = {"word": dict(word_short_generator.WORD_DEFAULTS)}
         row = {

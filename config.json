@@ -1797,5 +1797,18 @@
         "extensions": [".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac", ".opus"]
       }
     }
+  },
+  "christmas": {
+    "sheet_url": "",
+    "csv_fallback": "Input/Christmas/christmas_quiz.csv",
+    "cache_file": "Testing/christmas_sheet_cache.csv",
+    "title": "CHRISTMAS QUIZ",
+    "instruction": "Choose the correct word",
+    "answer_label": "ANSWER",
+    "why_label": "WHY?",
+    "follow_title": "FOLLOW US",
+    "durations": [6.5, 7.0],
+    "countdown_start": 5.0,
+    "theme_mode": "cycle"
   }
 }

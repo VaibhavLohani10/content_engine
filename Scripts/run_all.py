@@ -27,7 +27,7 @@ def clear_existing_videos(output_dir: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Refresh Google Sheets and generate short-form content.")
-    parser.add_argument("type", nargs="?", choices=["quiz", "word", "idiom", "diwali", "wrongright", "interview", "paragraph", "hired", "all"], default="all", help="Content type to render. Use 'all' for the standard pipeline (excludes Diwali).")
+    parser.add_argument("type", nargs="?", choices=["quiz", "word", "idiom", "diwali", "christmas", "wrongright", "interview", "paragraph", "hired", "all"], default="all", help="Content type to render. Use 'all' for the standard pipeline (excludes Diwali and Christmas).")
     parser.add_argument("--skip-sync", action="store_true", help="Skip the Google Sheets refresh step and use the current local Input CSVs.")
     parser.add_argument("--preview", action="store_true", help="Write PNG previews to the Testing folder instead of final MP4 output.")
     parser.add_argument("--limit", type=int, default=None, help="Only generate the first N rows for each selected content type. Useful for quick 1-2 video tests.")
@@ -74,6 +74,7 @@ def main() -> None:
             "word": "word",
             "idiom": "idiom",
             "diwali": "diwali",
+            "christmas": "christmas",
             "wrongright": "wrongright",
             "interview": "interview",
             "paragraph": "paragraph",
@@ -86,6 +87,7 @@ def main() -> None:
         "word": "word_short_generator.py",
         "idiom": "idiom_short_generator.py",
         "diwali": "diwali/diwali_short_generator.py",
+        "christmas": "christmas/christmas_short_generator.py",
         "wrongright": "Wrong_right_short_generator.py",
         "interview": "interview_short_generator.py",
         "paragraph": "paragraph_short_generator.py",
@@ -97,6 +99,7 @@ def main() -> None:
         "word": output_root / "WordMeaning",
         "idiom": output_root / "Idioms",
         "diwali": output_root / "Diwali",
+        "christmas": output_root / "Christmas",
         "wrongright": output_root / "WrongRight",
         "interview": output_root / "Interview",
         "paragraph": output_root / "Paragraph",

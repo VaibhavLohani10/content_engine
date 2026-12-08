@@ -68,7 +68,7 @@ def sync_target(label, source_url, local_path):
 def main():
     parser = argparse.ArgumentParser(description="Refresh local Input CSV files from Google Sheets.")
     parser.add_argument("--config", default=os.path.join(PROJECT_ROOT, "config.json"), help="Project config JSON.")
-    parser.add_argument("--type", choices=["quiz", "word", "idiom", "diwali", "wrongright", "interview", "paragraph", "hired", "all"], default="all")
+    parser.add_argument("--type", choices=["quiz", "word", "idiom", "diwali", "christmas", "wrongright", "interview", "paragraph", "hired", "all"], default="all")
     parser.add_argument("--exclude-diwali", action="store_true", help="Skip Diwali when syncing all content types.")
     args = parser.parse_args()
 
@@ -90,6 +90,10 @@ def main():
     if args.type in ("all", "diwali") and not (args.type == "all" and args.exclude_diwali):
         diwali_cfg = config.get("diwali", {})
         sync_target("diwali", diwali_cfg.get("sheet_url"), diwali_cfg.get("csv_fallback", "Input/Diwali/diwali_quiz.csv"))
+
+    if args.type == "christmas":
+        christmas_cfg = config.get("christmas", {})
+        sync_target("christmas", christmas_cfg.get("sheet_url"), christmas_cfg.get("csv_fallback", "Input/Christmas/christmas_quiz.csv"))
 
     if args.type in ("all", "wrongright"):
         wrongright_cfg = config.get("wrongright", {})
